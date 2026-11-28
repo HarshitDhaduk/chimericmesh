@@ -32,6 +32,7 @@ FILE_GROUPS: dict[str, str] = {
     "services/": "services",
     "connectors/": "connectors",
     "discovery/": "discovery",
+    "mute/": "mute",
     "approvals/": "auto-approval",
     "agent/": "agent-loop",
     "web/__init__.py": "dashboard",
@@ -50,7 +51,7 @@ FILE_GROUPS: dict[str, str] = {
 }
 
 ALL_GROUPS = [
-    "core", "store", "services", "connectors", "discovery",
+    "core", "store", "services", "connectors", "discovery", "mute",
     "auto-approval", "agent-loop", "dashboard", "wiring",
 ]
 
@@ -61,6 +62,7 @@ MAY_IMPORT: dict[str, set[str]] = {
     "services": {"core", "store", "services"},
     "connectors": {"core", "store", "services", "connectors"},
     "discovery": {"core", "store", "services", "discovery"},
+    "mute": {"core", "store", "services", "mute"},
     "auto-approval": {"core", "store", "services", "auto-approval"},
     "agent-loop": {"core", "store", "services", "auto-approval", "agent-loop"},
     "dashboard": {"core", "dashboard"},
@@ -74,6 +76,7 @@ THIRD_PARTY_FILES: dict[str, set[str]] = {
     "services/deps.py": {"fastapi", "starlette", "pydantic"},
     "services/routes.py": {"fastapi", "starlette", "pydantic"},
     "discovery/routes.py": {"fastapi", "starlette", "pydantic"},
+    "mute/routes.py": {"fastapi", "starlette", "pydantic"},
     "approvals/routes.py": {"fastapi", "starlette", "pydantic"},
     "agent/routes.py": {"fastapi", "starlette", "pydantic"},
     "web/stream.py": {"fastapi", "starlette"},

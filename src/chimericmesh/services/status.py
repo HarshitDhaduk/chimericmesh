@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .models import LogSource, Service, SourceRuntime, StatusProvider
+from .models import LogSource, MuteView, Service, SourceRuntime, StatusProvider
 
 log = logging.getLogger("chimericmesh.services")
 
@@ -139,6 +139,8 @@ class ServiceStatus:
     open_incidents: int
     events_total: int
     log_sources: tuple[LogSourceStatus, ...] = field(default=())
+    muted: bool = False
+    events_dropped: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -148,6 +150,7 @@ class ServiceStatus:
             "last_seen": self.last_seen, "state": self.state, "error_rate": self.error_rate,
             "open_incidents": self.open_incidents, "events_total": self.events_total,
             "log_sources": [s.to_dict() for s in self.log_sources],
+            "muted": self.muted, "events_dropped": self.events_dropped,
         }
 
 
@@ -181,41 +184,56 @@ class ProviderGuard:
 
 
 def build_statuses(services: Sequence[Service], stats: StatsTracker, open_by_service: Counter[str],
-                   provider: StatusProvider | None, guard: ProviderGuard, now: float) -> list[ServiceStatus]:
-    out = [_one(svc, stats, open_by_service, provider, guard, now) for svc in services]
-    out.append(_unassigned(stats, open_by_service, now))
+                   provider: StatusProvider | None, guard: ProviderGuard, now: float,
+                   mute_view: MuteView | None = None) -> list[ServiceStatus]:
+    out = [_one(svc, stats, open_by_service, provider, guard, now, mute_view) for svc in services]
+    out.append(_unassigned(stats, open_by_service, now, mute_view))
     return out
 
 
 def build_status(service_id: str, services: dict[str, Service], stats: StatsTracker,
                  open_by_service: Counter[str], provider: StatusProvider | None, guard: ProviderGuard,
-                 now: float) -> ServiceStatus | None:
+                 now: float, mute_view: MuteView | None = None) -> ServiceStatus | None:
     if service_id == UNASSIGNED:
-        return _unassigned(stats, open_by_service, now)
+        return _unassigned(stats, open_by_service, now, mute_view)
     svc = services.get(service_id)
-    return None if svc is None else _one(svc, stats, open_by_service, provider, guard, now)
+    return None if svc is None else _one(svc, stats, open_by_service, provider, guard, now, mute_view)
 
 
-def _common(service_id: str, stats: StatsTracker, open_by_service: Counter[str], now: float) -> dict:
+def _mute_fields(service_id: str, mute_view: MuteView | None) -> dict:
+    """``muted`` and ``events_dropped`` from the injected view. A missing or failing view means not muted."""
+    if mute_view is None:
+        return {}
+    try:
+        muted, dropped = mute_view(service_id)
+    except Exception:  # a view bug must not break the status list
+        log.exception("mute view failed for %s", service_id)
+        return {}
+    return {"muted": bool(muted), "events_dropped": int(dropped)}
+
+
+def _common(service_id: str, stats: StatsTracker, open_by_service: Counter[str], now: float,
+            mute_view: MuteView | None = None) -> dict:
     snap = stats.snapshot(service_id, now)
     return {
         "last_seen": snap.last_seen, "state": compute_state(snap.last_seen, now),
         "error_rate": error_rate(snap.errors_in_window), "open_incidents": open_by_service.get(service_id, 0),
-        "events_total": snap.events_total,
+        "events_total": snap.events_total, **_mute_fields(service_id, mute_view),
     }
 
 
 def _one(svc: Service, stats: StatsTracker, open_by_service: Counter[str], provider: StatusProvider | None,
-         guard: ProviderGuard, now: float) -> ServiceStatus:
+         guard: ProviderGuard, now: float, mute_view: MuteView | None = None) -> ServiceStatus:
     sources = tuple(LogSourceStatus(s, guard.call(provider, s.id)) for s in svc.log_sources)
     return ServiceStatus(
         id=svc.id, name=svc.name, hosts=svc.hosts, app_names=svc.app_names, protocols=svc.protocols,
         code_folder=svc.code_folder, created_at=svc.created_at, updated_at=svc.updated_at, builtin=False,
-        log_sources=sources, **_common(svc.id, stats, open_by_service, now))
+        log_sources=sources, **_common(svc.id, stats, open_by_service, now, mute_view))
 
 
-def _unassigned(stats: StatsTracker, open_by_service: Counter[str], now: float) -> ServiceStatus:
+def _unassigned(stats: StatsTracker, open_by_service: Counter[str], now: float,
+                mute_view: MuteView | None = None) -> ServiceStatus:
     return ServiceStatus(
         id=UNASSIGNED, name="Unassigned", hosts=(), app_names=(), protocols=(), code_folder=None,
         created_at=None, updated_at=None, builtin=True, log_sources=(),
-        **_common(UNASSIGNED, stats, open_by_service, now))
+        **_common(UNASSIGNED, stats, open_by_service, now, mute_view))

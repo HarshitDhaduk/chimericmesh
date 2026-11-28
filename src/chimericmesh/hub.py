@@ -119,6 +119,8 @@ class Hub:
         self.approvals: Any = None
         self.tagger: Callable[[Event], Event] | None = None
         self._tagger_warned = float("-inf")
+        self.gate: Callable[[Event], bool] | None = None  # mute: True drops the event (set by create_app)
+        self._gate_warned = float("-inf")
         self._audit = audit if audit is not None or store is None else store.audit
         self._closed = False
         self._stored_unloaded_ids: set[str] = set()  # stored incidents not in the tracker (ids only)
@@ -307,6 +309,8 @@ class Hub:
                 event = self.tagger(event)
             except Exception:  # a tagging bug must never lose an event
                 self._warn_tagger_failed()
+        if self.gate is not None and self._gated(event):
+            return event  # muted: no id, no log, no count, no incident, no announcement
         pid = self.tracker.preview_id(event)  # None when the tracker would ignore the event
         rehydrated = True
         if pid is not None and pid in self._stored_unloaded_ids and not self.tracker.known(pid):
@@ -349,6 +353,17 @@ class Hub:
             else:
                 self.lifecycle.mark_dirty(inc)
         return event
+
+    def _gated(self, event: Event) -> bool:
+        """The gate verdict. A raising gate never loses an event: it fails open and logs once a minute."""
+        try:
+            return bool(self.gate(event))  # type: ignore[misc]
+        except Exception:
+            now = time.monotonic()
+            if now - self._gate_warned >= 60.0:
+                self._gate_warned = now
+                log.exception("mute gate failed; ingesting the event")
+            return False
 
     def _warn_tagger_failed(self) -> None:
         now = time.monotonic()

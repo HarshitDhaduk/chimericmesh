@@ -48,6 +48,9 @@ from .discovery.text import os_name_from_platform
 from .events import Event
 from .hub import WEB_NICK, Hub
 from .listeners import IrcServer, start_syslog, start_telnet
+from .mute.models import MutesNotMigrated
+from .mute.schema import register_migrations as register_mute_migrations
+from .mute.store import MuteStore
 from .parsers import irc_to_event, parse_syslog, telnet_to_event
 from .parsers.formats import FORMAT_NAMES
 from .services.access import AccessControl, OperatorVerdict, is_loopback, parse_allowed_hosts
@@ -133,6 +136,7 @@ def build_registry() -> MigrationRegistry:
     registry = connectors_registry()  # core, services and connectors migrations
     register_discovery_migrations(registry)
     register_approvals_migrations(registry)
+    register_mute_migrations(registry)
     return registry
 
 
@@ -181,6 +185,20 @@ def _wire_store(hub: Hub | None, store: Store | None) -> tuple[Hub, Store, bool]
     return hub, store, owned
 
 
+def _wire_mutes(hub: Hub, registry: ServiceRegistry, store: Store) -> MuteStore | None:
+    """Load the mute set and connect the gate, the stats skip and the status fields to it."""
+    try:
+        mutes = MuteStore.load(store)
+    except MutesNotMigrated:
+        log.warning("the store has no mute migration: muting is off")  # fails open: events are kept
+        return None
+    mutes.attach(registry)
+    hub.gate = mutes.gate
+    registry.set_mute_check(mutes.mutes.is_muted)
+    registry.set_mute_view(mutes.mutes.view)
+    return mutes
+
+
 def _is_admin() -> bool:
     """Whether the hub runs with administrator rights. Only used to explain a ``limited`` scan; never elevates."""
     try:
@@ -223,6 +241,7 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
                     "are reachable from other machines", bind)
     registry = ServiceRegistry.load(store, state=hub, protected=_protected_dirs(store), clock=hub.now)
     hub.tagger = registry.tag
+    mutes = _wire_mutes(hub, registry, store)
     access = _build_access(effective, hub, store)
     hub.access = access if effective else None
     reduce_limiter = ReduceAuditLimiter(store.audit, now=hub.now)
@@ -324,6 +343,7 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
     app.state.hub = hub
     app.state.store = store
     app.state.services = registry
+    app.state.mutes = mutes
     app.state.access = access
     app.state.reduce_limiter = reduce_limiter
     app.state.connectors = manager

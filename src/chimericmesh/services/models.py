@@ -156,3 +156,5 @@ class SourceRuntime:
 
 
 StatusProvider = Callable[[str], "SourceRuntime | None"]
+MuteView = Callable[[str], "tuple[bool, int]"]       # key -> (muted, events dropped); given by the mute module
+MuteCheck = Callable[[str], bool]                     # key -> muted

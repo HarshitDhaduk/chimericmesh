@@ -57,14 +57,14 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Manual (needs `build` and `twine`, not run in CI): `python -m build`, `twine check dist/*`, clean venv install of the wheel, `chimericmesh --version`. The agent does not upload and stores no token.
   - Files: `pyproject.toml`, `README.md`, `docs/publishing.md`, two test files.
   - _Requirements: 2.5, 2.6, 2.7, 2.8, 2.9_
-- [ ] 8. Mute core: model, table, gate (L)
-  - [ ] 8.1 Pure list and migration (S)
+- [x] 8. Mute core: model, table, gate (L)
+  - [x] 8.1 Pure list and migration (S)
     - `tests/unit/test_mute_list.py` first: mute, unmute, idempotence, `drop` counts only while muted, snapshot. `tests/unit/test_mute_schema.py`: migration `mute:0100-service-mutes` applies on a fresh store and on one at the services migration. Create `mute/{__init__,models,mutelist,schema}.py`; register in `build_registry`; add the dependency-direction rows.
     - _Requirements: 3.4_
-  - [ ] 8.2 Persistence with write-then-apply (S)
+  - [x] 8.2 Persistence with write-then-apply (S)
     - Tests: a failing write leaves memory unchanged and the call raises (maps to 503 in 9); restart (reopen the store) keeps the set; deleting a service removes its mute in the same transaction.
     - _Requirements: 3.4_
-  - [ ] 8.3 Gate in `Hub.ingest` and the stats skip (M)
+  - [x] 8.3 Gate in `Hub.ingest` and the stats skip (M)
     - Tests first: `tests/unit/test_mute_gate.py` (muted event: no id, no `hub.events`, no `store.events.put`, no incident, no announcement, no SSE frame, `total_events` and `events_total` unchanged, `events_dropped` +1; unmuted again counts; open incident of a muted service stays as it was; a raising gate ingests the event; file source offsets advance, using the connectors test helpers). `tests/pbt/test_mute_properties.py` **Property 1** and **Property 2**.
     - Edit `hub.py` (one slot and two lines in `ingest`), `services/registry.py` (`set_mute_check`, skip `observe`), `api.py` (wire list, store, gate; load at start).
     - Verify: new tests, existing hub, tagging and stats tests, full suite, store benchmark unchanged (`CHIMERICMESH_SKIP_BENCH` not set once).

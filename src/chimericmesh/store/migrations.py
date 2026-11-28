@@ -16,6 +16,7 @@ MODULE_BLOCKS: dict[str, tuple[int, int]] = {
     "approvals": (400, 499),
     "agent": (500, 599),
     "dashboard": (600, 699),
+    "mute": (700, 799),
 }
 
 Apply = tuple[str, ...] | Callable[[sqlite3.Connection], None]
