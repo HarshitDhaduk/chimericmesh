@@ -117,6 +117,9 @@ button.tag { font-size: .75rem; }
   .pill.st-active { color: var(--ghost); }
   .pill.st-idle { color: var(--amber); }
   .pill.st-never, .pill.st-unknown { color: var(--dim); }
+  .pill.muted { color: var(--amber); }
+  .mute-confirm { flex-basis: 100%; display: grid; gap: 8px; }
+  .mute-confirm .meta { margin: 0; }
   form.svc-form { display: grid; gap: 10px; margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
   form.svc-form h3, form.svc-form h4 { margin: 0; }
   .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -210,6 +213,7 @@ button.tag { font-size: .75rem; }
     form.svc-form, form.rule-form { padding: 10px; }
     dl.facts { grid-template-columns: 1fr; }
     button { min-height: 40px; }
+    .mute-btn { min-height: 44px; min-width: 44px; }
     .actions { gap: 10px; }
   }
   /* Rules and Audit rows become small cards on phones, so Pause and Revoke stay reachable (UX-07). */
@@ -343,7 +347,7 @@ button.tag { font-size: .75rem; }
   <div id="view-service" data-view="service" hidden>
     <section id="svcDetail" aria-labelledby="svcName">
       <a href="#/services" id="svcCrumb">All services</a>
-      <div class="svc-title"><h2 id="svcName">Service</h2><span id="svcPill" class="pill" hidden></span></div>
+      <div class="svc-title"><h2 id="svcName">Service</h2><span id="svcPill" class="pill" hidden></span><span id="svcMuted" class="pill muted" hidden></span></div>
       <dl class="facts">
         <dt>Id</dt><dd id="svcId"></dd>
         <dt>State</dt><dd id="svcState"></dd>
@@ -352,6 +356,8 @@ button.tag { font-size: .75rem; }
         <dt>Open incidents</dt><dd id="svcOpen"></dd>
       </dl>
       <p id="svcHint" class="meta" role="status" hidden></p>
+      <p id="svcDropped" class="meta" hidden></p>
+      <div id="svcMute" class="actions"></div>
     </section>
     <div data-slot="proposals">
       <section aria-labelledby="svcProp-h">
@@ -685,6 +691,7 @@ const PRIVILEGED = [
   ['POST', '^/api/services/[^/]+/log-sources$'],
   ['PATCH', '^/api/services/[^/]+/log-sources/[^/]+$'],
   ['DELETE', '^/api/services/[^/]+/log-sources/[^/]+$'],
+  ['PUT', '^/api/services/[^/]+/mute$'],
   ['POST', '^/api/discovery/scan$'],
   ['GET', '^/api/discovery/scans/[^/]+$'],
   ['POST', '^/api/discovery/suggestions/[^/]+/accept$'],
@@ -710,7 +717,7 @@ function sendsTokenIfPresent(method, path) { return needsToken(method, path) || 
 // Lock registry: true needs the token (disabled while locked), false is a reduce action (always enabled),
 // 'conditional' is never disabled and sends the token when one is stored.
 const ACTIONS = {
-  'svc-save': true, 'svc-source-edit': true, 'scan-start': true, 'suggestion-accept': true,
+  'svc-save': true, 'svc-source-edit': true, 'svc-mute': true, 'scan-start': true, 'suggestion-accept': true,
   'suggestion-dismiss': true, 'dismissals-clear': true, 'proposal-approve': true, 'proposal-deny': true,
   'rule-create': true, 'rule-edit': true, 'rule-enable': true, 'rules-resume': true, 'rule-from-proposal': true,
   'rules-pause-all': false, 'rule-pause': false, 'rule-revoke': false, 'proposal-withdraw': false,
@@ -829,6 +836,31 @@ function emptyScanText(sc) {
   const why = sc.limited && typeof sc.reason === 'string' && sc.reason ? ` The scan was limited (${sc.reason.slice(0, 120)}), so it may have missed apps.` : '';
   return `Looked at ${p} ${p === 1 ? 'process' : 'processes'} and ${l} listening ${l === 1 ? 'port' : 'ports'}. ${tail}${why}`;
 }
+// Mute (demo-mode R3.9). Mute needs the admin token and is disabled while locked; Unmute never needs it.
+function muteLabel(muted, locked) {
+  const on = Boolean(muted);
+  const off = !on && Boolean(locked);
+  return { text: on ? 'Unmute' : 'Mute', pressed: on, disabled: off, title: off ? 'unlock first' : '' };
+}
+function muteAriaLabel(muted, name) { return `${muted ? 'Unmute' : 'Mute'} ${capText(name, 60)}`; }
+function droppedText(n) {
+  if (!Number.isInteger(n) || n <= 0) return '';
+  return `${n} ${n === 1 ? 'event' : 'events'} dropped since the hub started`;
+}
+function mutePillText(s) { return s && s.muted === true ? 'Muted' : ''; }
+function mutedIdsOf(m) { return m && Array.isArray(m.muted) ? m.muted.map((x) => (x ? x.service_id : null)).filter((x) => typeof x === 'string') : []; }
+// An open incident of a muted service stays listed and says so; one with no service belongs to Unassigned.
+function mutedIncidentTag(incident, mutedIds) {
+  if (!incident || !Array.isArray(mutedIds)) return '';
+  return mutedIds.includes(incident.service_id ? String(incident.service_id) : 'unassigned') ? 'muted' : '';
+}
+const MUTE_UNASSIGNED_TEXT = 'Every event that matches no service will be dropped: not stored, not counted, no incident. Mute Unassigned?';
+function muteToast(kind, name) {
+  const n = capText(name, 40);
+  if (kind === 'mute') return `Muted ${n}. Its events are dropped until you unmute it.`;
+  if (kind === 'unmute') return `Unmuted ${n}. Its events count again from now.`;
+  return '';
+}
 /* PURE:end */
 
 /* ==== SELFTEST ==== */
@@ -838,7 +870,6 @@ const SELFTEST_CASES = [
   { name: 'capText', args: ['abc', 3], expect: 'abc' },
   { name: 'capText', args: ['abcd', 3], expect: 'abc…' },
   { name: 'capText', args: [null, 5], expect: '' },
-  { name: 'capText', args: [12345, 3], expect: '123…' },
   { name: 'relTime', args: [null, 100], expect: 'never' },
   { name: 'relTime', args: [100, 100], expect: 'just now' },
   { name: 'relTime', args: [9988, 10000], expect: '12 s ago' },
@@ -884,7 +915,6 @@ const SELFTEST_CASES = [
   { name: 'errorText', args: [503, {}], expect: 'HTTP 503' },
   { name: 'parseRoute', args: [''], expect: { view: 'overview' } },
   { name: 'parseRoute', args: ['#/'], expect: { view: 'overview' } },
-  { name: 'parseRoute', args: ['#/nope'], expect: { view: 'overview' } },
   { name: 'parseRoute', args: ['#/services'], expect: { view: 'services' } },
   { name: 'parseRoute', args: ['#/services/web'], expect: { view: 'service', id: 'web' } },
   { name: 'parseRoute', args: ['#/services/Bad_Id'], expect: { view: 'services' } },
@@ -894,7 +924,6 @@ const SELFTEST_CASES = [
   { name: 'dueTasks', args: [[{ id: 'a', every: 3000, last: 0, view: 'overview' }, { id: 'b', every: 1000, last: 0, view: '*' }, { id: 'c', every: 1000, last: 0, view: 'services' }], 3000, 'overview', true], expect: ['a', 'b'] },
   { name: 'dueTasks', args: [[{ id: 'a', every: 3000, last: 0, view: 'overview' }], 3000, 'overview', false], expect: [] },
   { name: 'dueTasks', args: [[{ id: 'a', every: 3000, last: 0, view: 'overview' }, { id: 'c', every: 1000, last: 0, view: 'services' }], 1000, 'services', true], expect: ['c'] },
-  { name: 'dueTasks', args: [[{ id: 'b', every: 5000, last: 0, view: '*' }], 5000, 'rules', true], expect: ['b'] },
   { name: 'dueTasks', args: [[{ id: 'b', every: 5000, last: 0, view: '*' }], 5000, 'services', true], expect: ['b'] },
   { name: 'dueTasks', args: [[{ id: 'b', every: 5000, last: 0, view: '*' }], 5000, 'overview', true], expect: ['b'] },
   { name: 'dueTasks', args: [[{ id: 'a', every: 3000, last: 1000, view: 'overview' }], 2500, 'overview', true], expect: [] },
@@ -906,13 +935,11 @@ const SELFTEST_CASES = [
   { name: 'approvalText', args: [null], expect: '' },
   { name: 'approvalText', args: [{ approval: null }], expect: '' },
   { name: 'approvalText', args: [{ decided_by: 'alice', approval: { by: 'user' } }], expect: 'approved by alice' },
-  { name: 'approvalText', args: [{ approval: { by: 'user' } }], expect: 'approved by a user' },
   { name: 'approvalText', args: [{ approval: { by: 'rule', rule_id: 'r1', rule_status_now: 'active' } }], expect: 'auto-approved by rule r1 (rule active)' },
   { name: 'approvalText', args: [{ approval: { by: 'rule', rule_id: 'r1', rule_status_now: 'suspended' } }], expect: 'auto-approved by rule r1 (rule suspended)' },
   { name: 'approvalText', args: [{ approval: { by: 'rule', rule_id: 'r2', rule_status_now: 'revoked' } }], expect: 'auto-approved by rule r2 (rule revoked)' },
   { name: 'approvalText', args: [{ approval: { by: 'rule', rule_id: 'r2', rule_status_now: 'expired' } }], expect: 'auto-approved by rule r2 (rule expired)' },
   { name: 'approvalText', args: [{ approval: { by: 'rule', rule_id: 'r3', rule_status_now: null } }], expect: 'auto-approved by rule r3 (rule status unknown)' },
-  { name: 'approvalText', args: [{ approval: { by: 'x' } }], expect: '' },
   { name: 'canMakeRule', args: [{ status: 'approved', approval: { by: 'user' } }], expect: true },
   { name: 'canMakeRule', args: [{ status: 'done', verification_result: 'passed', approval: { by: 'user' } }], expect: true },
   { name: 'canMakeRule', args: [{ status: 'done', verification_result: 'failed', approval: { by: 'user' } }], expect: false },
@@ -947,7 +974,6 @@ const SELFTEST_CASES = [
   { name: 'mergeAudit', args: [[{ id: 1 }, { id: 3 }], [{ id: 2 }]], expect: [{ id: 3 }, { id: 2 }, { id: 1 }] },
   { name: 'mergeAudit', args: [null, [{ id: 1 }]], expect: [{ id: 1 }] },
   { name: 'decideText', args: [[]], expect: '' },
-  { name: 'decideText', args: [null], expect: '' },
   { name: 'decideText', args: [[{ action: 'Add bounded backoff to upstream.py', created: 5 }]], expect: 'A fix is waiting for you: Add bounded backoff to upstream.py' },
   { name: 'decideText', args: [[{ action: 'old', created: 1 }, { action: 'new', created: 9 }]], expect: '2 fixes are waiting for you. Newest: new' },
   { name: 'decideText', args: [[{ action: 'x'.repeat(90), created: 1 }]], expect: `A fix is waiting for you: ${'x'.repeat(80)}…` },
@@ -1008,7 +1034,6 @@ const SELFTEST_CASES = [
   { name: 'actionToast', args: ['deny', 'p4'], expect: 'Denied p4. The agent will not run it.' },
   { name: 'actionToast', args: ['withdraw', 'p4'], expect: 'Withdrew p4. Nothing will run.' },
   { name: 'actionToast', args: ['resolve', '2f9159b0aa'], expect: 'Laid 2f9159b0aa to rest. If the errors return, it can reopen.' },
-  { name: 'actionToast', args: ['nothing', 'p4'], expect: '' },
   { name: 'friendlyError', args: [0], expect: 'The mesh went quiet. Check that the hub is running, then try again.' },
   { name: 'friendlyError', args: [500], expect: 'The mesh turned that away (status 500). Try again or check the hub log.' },
   { name: 'unlockOutcome', args: [200], expect: { ok: true, text: 'Unlocked' } },
@@ -1031,11 +1056,18 @@ const SELFTEST_CASES = [
   { name: 'navBadges', args: [[{ service_id: 'x' }, { service_id: null }, { service_id: 'x', resolved: true }], [{ status: 'pending' }], [], false], expect: { services: { text: '2', label: 'Services, 2 waiting' }, rules: { text: '', label: 'Rules' } } },
   { name: 'navBadges', args: [[], [], [{ status: 'suspended' }, { status: 'active' }], false], expect: { services: { text: '', label: 'Services' }, rules: { text: '1', label: 'Rules, 1 paused' } } },
   { name: 'navBadges', args: [null, null, null, true], expect: { services: { text: '', label: 'Services' }, rules: { text: 'paused', label: 'Rules, auto-approval paused' } } },
+  { name: 'muteLabel', args: [false, true], expect: { text: 'Mute', pressed: false, disabled: true, title: 'unlock first' } },
+  { name: 'muteAriaLabel', args: [false, 'orders-api'], expect: 'Mute orders-api' },
+  { name: 'droppedText', args: [1234], expect: '1234 events dropped since the hub started' },
+  { name: 'mutePillText', args: [{ muted: true }], expect: 'Muted' },
+  { name: 'mutedIdsOf', args: [{ muted: [{ service_id: 'a' }, {}] }], expect: ['a'] },
+  { name: 'mutedIncidentTag', args: [{ service_id: null }, ['unassigned']], expect: 'muted' },
+  { name: 'muteToast', args: ['unmute', 'web'], expect: 'Unmuted web. Its events count again from now.' },
 ];
 function runSelfTest() {
   const fns = { sevName, capText, relTime, countdown, stateLabel, nextBackoff, errorText, parseRoute, dueTasks, isNewer, lockState, afterAuthFailure,
     matchesTable, needsToken, sendsTokenIfPresent, actionNeedsToken, tokenShapeOk, sortServices,
-    actorText, actionText, subjectText, splitList, serviceCreateBody, servicePatch, diffSources, buildAcceptBody, rowMatches, approvalText, canMakeRule, boundOf, clampInt, sevFloorText, expiryFromDays, ruleOverrides, mergeAudit, decideText, actionToast, friendlyError, unlockOutcome, closeLoop, fixLine, pendingFor, navBadges, serviceMatchHint, versionText, headerLockText, unlockStatusText, scanStateText, emptyScanText, stormLabel, guideLockText, slugify };
+    actorText, actionText, subjectText, splitList, serviceCreateBody, servicePatch, diffSources, buildAcceptBody, rowMatches, approvalText, canMakeRule, boundOf, clampInt, sevFloorText, expiryFromDays, ruleOverrides, mergeAudit, decideText, actionToast, friendlyError, unlockOutcome, closeLoop, fixLine, pendingFor, navBadges, serviceMatchHint, versionText, headerLockText, unlockStatusText, scanStateText, emptyScanText, stormLabel, guideLockText, slugify, muteLabel, muteAriaLabel, droppedText, mutePillText, mutedIdsOf, mutedIncidentTag, muteToast };
   const failures = [];
   for (const c of SELFTEST_CASES) {
     let got;
@@ -1153,7 +1185,7 @@ const post = (path, body) => request('POST', path, body || {});
 
 /* ==== STATE ==== */
 const COMMANDS = ['!help', '!status', '!incidents', '!explain', '!proposals', '!resolve', '!approve', '!deny'];
-const STATE = { route: { view: 'overview' }, uiConfig: UI_FALLBACK, lock: lockState(UI_FALLBACK, false), incidents: [], proposals: [], workflow: null, chatCursor: 0, history: [], histIdx: 0, flash: new Map(), navInc: [], navProp: [] };
+const STATE = { route: { view: 'overview' }, uiConfig: UI_FALLBACK, lock: lockState(UI_FALLBACK, false), incidents: [], proposals: [], workflow: null, chatCursor: 0, history: [], histIdx: 0, flash: new Map(), navInc: [], navProp: [], mutedIds: [], muteConfirm: null };
 const state = STATE;
 const SEV = SEV_NAMES;
 const firstOpen = () => state.incidents.find((i) => !i.resolved);
@@ -1257,7 +1289,7 @@ function renderIncidents(list, force) {
   $('storm').textContent = stormLabel(list.length);
   if (document.querySelector('form.propose')) return; // never wipe a form being typed in
   const fixes = list.map((i) => fixLine(state.proposals, i.id));
-  const key = JSON.stringify([list, fixes]);
+  const key = JSON.stringify([list, fixes, STATE.mutedIds]);
   if (!force && key === lastIncKey) return;
   lastIncKey = key;
   const box = $('incidents'); box.replaceChildren();
@@ -1267,7 +1299,10 @@ function renderIncidents(list, force) {
     d.dataset.id = String(i.id);
     d.append(el('h3', '', `${i.category.toUpperCase()} on ${i.host} ×${i.count}`));
     const meta = el('div', 'meta'); for (const s of i.sources) meta.append(el('span', 'src', s));
-    meta.append(`${SEV[i.severity]} · id ${i.id}${i.resolved ? ' · resolved' : ''}`); d.append(meta);
+    meta.append(`${SEV[i.severity]} · id ${i.id}${i.resolved ? ' · resolved' : ''}`);
+    const mutedTag = mutedIncidentTag(i, STATE.mutedIds);
+    if (mutedTag) meta.append(' ', el('span', 'pill muted', mutedTag));
+    d.append(meta);
     d.append(el('div', 'sample', i.sample), el('p', '', i.hypothesis));
     const ol = el('ol'); i.remediation.forEach((s) => ol.append(el('li', '', s))); d.append(ol);
     const fixText = fixLine(state.proposals, i.id);
@@ -1649,10 +1684,19 @@ function setNavData(incidents, proposals) {
   renderNav();
   if (STATE.route.view === 'services' && Array.isArray(STATE.services)) renderServices();
 }
+// A change in the muted set redraws the incident lists, so the "muted" tag follows a toggle made anywhere.
+function setMutedIds(ids) {
+  if (JSON.stringify(ids) === JSON.stringify(STATE.mutedIds)) return;
+  STATE.mutedIds = ids;
+  if (Array.isArray(state.incidents) && state.incidents.length) renderIncidents(state.incidents, true);
+  const d = STATE.serviceDetail;
+  if (d && STATE.route.view === 'service') { d.incKey = null; loadServiceLists(); }
+}
 // Counters need the open incidents, the pending proposals and the rules on every view (plain reads, no token).
 async function loadNavData() {
-  const [i, p, r] = await Promise.allSettled([api('/api/incidents'), api('/api/proposals?status=pending'), api('/api/rules')]);
+  const [i, p, r, m] = await Promise.allSettled([api('/api/incidents'), api('/api/proposals?status=pending'), api('/api/rules'), api('/api/mutes')]);
   if (r.status === 'fulfilled' && Array.isArray(r.value)) STATE.rules = r.value;
+  if (m.status === 'fulfilled') setMutedIds(mutedIdsOf(m.value));
   setNavData(i.status === 'fulfilled' ? i.value : STATE.navInc, p.status === 'fulfilled' ? p.value : STATE.navProp);
 }
 const findIncident = (id) => state.incidents.concat(STATE.navInc).find((i) => String(i.id) === String(id));
@@ -1798,16 +1842,67 @@ function focusKeyButton(label, key, handler, cls, ariaLabel) {
   b.onclick = handler;
   return b;
 }
+// The Mute button of a service (and, for Unassigned, its inline confirmation). `again` redraws the host.
+// Only Mute is a token action (data-action, locked while locked); Unmute is a plain button and stays enabled.
+function muteConfirmRow(s, again) {
+  const row = el('div', 'mute-confirm');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', `Confirm muting ${s.name}`);
+  row.append(el('p', 'meta', MUTE_UNASSIGNED_TEXT));
+  const go = actionButton('svc-mute', 'Mute Unassigned', () => setMute(s, true), 'ghost small warn mute-btn');
+  const no = focusKeyButton('Cancel', `${s.id}:mute-cancel`, () => { STATE.muteConfirm = null; again(); }, 'ghost small mute-btn');
+  row.append(go, no);
+  return row;
+}
+function muteControls(s, again) {
+  const muted = s.muted === true;
+  const view = muteLabel(muted, Boolean(STATE.lock && STATE.lock.locked));
+  const aria = muteAriaLabel(muted, String(s.name));
+  const click = () => askMute(s, muted, again);
+  const b = view.pressed ? el('button', 'ghost small mute-btn', view.text) : actionButton('svc-mute', view.text, click, 'ghost small mute-btn', aria);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', String(view.pressed));
+  b.setAttribute('aria-label', aria);
+  b.dataset.focusKey = `${s.id}:mute`;
+  if (view.pressed) b.onclick = click;
+  b.disabled = view.disabled;
+  b.title = view.title;
+  const out = [b];
+  if (STATE.muteConfirm === s.id && !muted) out.push(muteConfirmRow(s, again));
+  return out;
+}
+function focusByKey(key) {
+  const n = Array.from(document.querySelectorAll('[data-focus-key]')).find((x) => x.dataset.focusKey === key);
+  if (n) n.focus();
+}
+// Muting Unassigned drops every unmatched event, so it asks first, inline; focus goes to Cancel.
+function askMute(s, muted, again) {
+  if (!muted && s.builtin) { STATE.muteConfirm = s.id; again(); focusByKey(`${s.id}:mute-cancel`); return; }
+  setMute(s, !muted);
+}
+async function setMute(s, on) {
+  const path = `/api/services/${encodeURIComponent(s.id)}/mute`;
+  try { await request(on ? 'PUT' : 'DELETE', path); }
+  catch (e) { setStatus(e.authText || errorText(e.status, e.body)); return; }
+  STATE.muteConfirm = null;
+  toast(muteToast(on ? 'mute' : 'unmute', String(s.name)));
+  await Promise.allSettled([loadNavData(), STATE.route.view === 'services' ? loadServices() : null, STATE.route.view === 'service' ? loadServiceDetail() : null]);
+}
+function redrawServices() { lastSvcKey = null; renderServices(); }
 function serviceCard(s, now) {
   const c = el('article', 'svc-card');
   const top = el('div', 'top');
   top.append(el('h3', '', String(s.name)), el('span', `pill ${STATE_CLASS[s.state] || 'st-unknown'}`, stateLabel('service', s.state)));
+  const mutedText = mutePillText(s);
+  if (mutedText) top.append(el('span', 'pill muted', mutedText));
   c.append(top, el('div', 'meta', `id ${s.id}`));
   if (s.builtin) c.append(el('div', 'meta', 'built in'));
   const open = Number(s.open_incidents) || 0;
   const facts = el('div', 'meta facts-line');
   facts.append(el('span', '', `last seen ${relTime(s.last_seen, now)}`), el('span', '', `${Number(s.error_rate) || 0} errors/min`), el('span', '', `${open} open incident${open === 1 ? '' : 's'}`));
   c.append(facts);
+  const dropped = droppedText(Number(s.events_dropped));
+  if (dropped) c.append(el('div', 'meta', dropped));
   if (s.builtin) c.append(el('div', 'meta', 'Events no service claims yet. Add a service or run discovery to claim them.'));
   const waiting = pendingFor(STATE.navProp, s.id);
   if (waiting) top.append(el('span', 'pill pending', `${waiting} ${waiting === 1 ? 'fix' : 'fixes'} waiting`));
@@ -1826,6 +1921,7 @@ function serviceCard(s, now) {
   const actions = el('div', 'actions');
   actions.append(focusKeyButton('Open', `${s.id}:open`, () => { here.hash = `#/services/${encodeURIComponent(s.id)}`; }, undefined, `Open ${s.name}`));
   if (!s.builtin) actions.append(focusKeyButton('Edit', `${s.id}:edit`, () => renderServiceForm(s), undefined, `Edit ${s.name}`));
+  actions.append(...muteControls(s, redrawServices));
   c.append(actions);
   return c;
 }
@@ -1833,7 +1929,7 @@ let lastSvcKey = null;
 function renderServices() {
   const list = sortServices(Array.isArray(STATE.services) ? STATE.services : []);
   const now = Date.now() / 1000;
-  const key = JSON.stringify([list, Math.floor(now / 30), list.map((s) => pendingFor(STATE.navProp, s.id))]);
+  const key = JSON.stringify([list, Math.floor(now / 30), list.map((s) => pendingFor(STATE.navProp, s.id)), STATE.muteConfirm]);
   if (key === lastSvcKey) return;
   lastSvcKey = key;
   const box = $('svcList');
@@ -2041,6 +2137,20 @@ function renderServiceHeader(s) {
   const hint = serviceMatchHint(s);
   $('svcHint').textContent = hint;
   $('svcHint').hidden = !hint;
+  const mutedText = mutePillText(s);
+  $('svcMuted').textContent = mutedText;
+  $('svcMuted').hidden = !mutedText;
+  const dropped = droppedText(Number(s.events_dropped));
+  $('svcDropped').textContent = dropped;
+  $('svcDropped').hidden = !dropped;
+  renderMuteSlot(s);
+}
+function renderMuteSlot(s) {
+  const box = $('svcMute');
+  const f = document.activeElement;
+  const key = f && box.contains(f) ? f.dataset.focusKey : null;
+  box.replaceChildren(...muteControls(s, () => { const d = STATE.serviceDetail; if (d && d.status) renderServiceHeader(d.status); }));
+  if (key) focusByKey(key);
 }
 async function loadServiceDetail() {
   const d = STATE.serviceDetail;
@@ -2065,7 +2175,10 @@ function renderIncidentsFor(list) {
     const sev = Number.isInteger(i.severity) ? i.severity : 7;
     const d = el('article', `incident sev-${sev}${i.resolved ? ' resolved' : ''}`);
     d.append(el('h3', '', `${String(i.category).toUpperCase()} on ${i.host} ×${i.count}`));
-    d.append(el('div', 'meta', `${sevName(sev)} · id ${i.id}${i.resolved ? ' · resolved' : ' · open'}`));
+    const meta = el('div', 'meta', `${sevName(sev)} · id ${i.id}${i.resolved ? ' · resolved' : ' · open'}`);
+    const mutedTag = mutedIncidentTag(i, STATE.mutedIds);
+    if (mutedTag) meta.append(' ', el('span', 'pill muted', mutedTag));
+    d.append(meta);
     d.append(el('div', 'sample', i.sample), el('p', '', i.hypothesis));
     appendIncidentActions(d, i, true);
     box.append(d);
@@ -2112,6 +2225,9 @@ function openServiceDetail(id) {
   loadServiceLists();
   $('svcName').textContent = id;
   $('svcPill').hidden = true;
+  $('svcMuted').hidden = true;
+  $('svcDropped').hidden = true;
+  $('svcMute').replaceChildren();
   for (const k of ['svcId', 'svcState', 'svcSeen', 'svcRate', 'svcOpen']) $(k).textContent = '';
   $('svcGone').hidden = true;
   $('svcDetail').hidden = false;

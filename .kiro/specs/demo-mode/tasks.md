@@ -74,7 +74,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Implement `mute/routes.py`, status fields (`services/status.py` and `services/models.py` only through a `mute_view` callable), the ingest response key. Update the tests that pin exact status key sets (named in the design).
   - Files: `mute/routes.py`, `services/status.py`, `services/registry.py`, `api.py`, tests.
   - _Requirements: 3.6, 3.7, 3.8, 3.10_
-- [ ] 10. Mute toggle in the dashboard (M)
+- [x] 10. Mute toggle in the dashboard (M)
   - Tests first (node, PURE block): `muteLabel(muted, locked)`, `droppedText(n)`, `mutePillText`. `mutedIncidentTag(incident, mutedIds)` (D5): incident rows and the Overview list show a "muted" pill for incidents of a muted service. Static tests: button has `aria-pressed`; the Unassigned confirmation is inline (no `window.confirm`); "Unmute" has no `data-action` lock attribute; touch targets 44 px at 390 px.
   - Implement the button in the service card, the service page header and the Unassigned card; the "Muted" pill; refresh from `/api/services`. Manual: keyboard, screen reader label "Mute orders-api, button, not pressed", 390 px.
   - Files: `web/index.html`, `tests/unit/test_dashboard_mute.py`.

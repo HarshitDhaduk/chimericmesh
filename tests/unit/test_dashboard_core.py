@@ -146,7 +146,7 @@ def test_scheduler_has_the_overview_tasks():
 PRIVILEGED_EXPECTED = [
     ("POST", "/api/services"), ("PATCH", "/api/services/web"), ("DELETE", "/api/services/web"),
     ("POST", "/api/services/web/log-sources"), ("PATCH", "/api/services/web/log-sources/ls-1"),
-    ("DELETE", "/api/services/web/log-sources/ls-1"),
+    ("DELETE", "/api/services/web/log-sources/ls-1"), ("PUT", "/api/services/web/mute"),
     ("POST", "/api/discovery/scan"), ("GET", "/api/discovery/scans/s1"),
     ("POST", "/api/discovery/suggestions/g1/accept"), ("POST", "/api/discovery/suggestions/g1/dismiss"),
     ("GET", "/api/discovery/dismissals"), ("DELETE", "/api/discovery/dismissals"),
@@ -162,12 +162,13 @@ TOKEN_FREE = [
     ("GET", "/api/stats"), ("GET", "/api/events"), ("GET", "/api/workflow"), ("GET", "/api/chat"),
     ("GET", "/api/ui-config"), ("GET", "/api/services/web/stream"), ("POST", "/api/ingest"),
     ("POST", "/api/demo/storm"), ("POST", "/api/proposals"), ("POST", "/api/proposals/p1/complete"),
+    ("DELETE", "/api/services/web/mute"), ("GET", "/api/mutes"),
     ("POST", "/api/services/web"), ("GET", "/api/rules/resume"), ("POST", "/api/rules/r1/pause/x"),
     ("POST", "/api/servicesX"), ("POST", "/api/terminal/x"),
 ]
 ACTIONS_YES = {"svc-save", "svc-source-edit", "scan-start", "suggestion-accept", "suggestion-dismiss",
                "dismissals-clear", "proposal-approve", "proposal-deny", "rule-create", "rule-edit", "rule-enable",
-               "rules-resume", "rule-from-proposal"}
+               "rules-resume", "rule-from-proposal", "svc-mute"}
 ACTIONS_NO = {"rules-pause-all", "rule-pause", "rule-revoke", "proposal-withdraw"}
 ACTIONS_COND = {"terminal-send"}
 
