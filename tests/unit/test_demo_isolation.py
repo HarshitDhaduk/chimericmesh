@@ -247,3 +247,46 @@ def test_a_hard_killed_hub_leaves_no_demo_process_and_its_home_is_cleaned_later(
         for stream in (proc.stdout, proc.stderr):
             if stream is not None:
                 stream.close()
+def test_chimericmesh_demo_in_the_foreground_cleans_up_on_ctrl_c(tmp_path):
+    """``python -m chimericmesh demo`` ended the way a terminal ends it: Ctrl+Break on Windows (a process in its own
+    group gets no Ctrl+C), SIGINT on POSIX. The samples end and the demo home is removed."""
+    import signal
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CHIMERICMESH_")}
+    env.update(PYTHONPATH=SRC_ROOT, PYTHONUNBUFFERED="1", TEMP=str(temp_root), TMP=str(temp_root), TMPDIR=str(temp_root),
+               CHIMERICMESH_WEBHOOK_URL="http://127.0.0.1:9/never")
+    options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
+    proc = subprocess.Popen([sys.executable, "-m", "chimericmesh", "demo"], env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, **options)
+    pids: list[int] = []
+    try:
+        box: list[str] = []
+        def read_url():
+            for line in proc.stdout:
+                if "demo is running at" in line:
+                    box.append(line.split(" at ")[1].split()[0].rstrip("/"))
+                    return
+        reader = threading.Thread(target=read_url, daemon=True)
+        reader.start()
+        reader.join(60)
+        assert box, "the demo did not print its address"
+        with httpx.Client(base_url=box[0], timeout=10.0) as client:
+            wait_for(lambda: client.get("/api/ui-config").status_code == 200, 30, "the foreground demo")
+            pids += [s["evidence"]["pid"] for s in scan(client)["suggestions"]]
+        assert len(pids) == 3
+        (home,) = [p for p in temp_root.iterdir() if p.name.startswith(HOME_PREFIX)]
+        proc.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
+        code = proc.wait(30)
+        wait_dead(pids, 5)
+        assert not home.exists(), f"the demo home was left behind (exit code {code})"
+        assert code == 0
+    finally:
+        for pid in pids:
+            if pid_alive(pid):
+                force_kill(pid)
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(10)
+        if proc.stdout is not None:
+            proc.stdout.close()

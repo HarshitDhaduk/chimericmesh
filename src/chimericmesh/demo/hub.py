@@ -9,6 +9,7 @@ one however long the demo has been up.
 from __future__ import annotations
 import argparse
 import os
+import signal
 import sys
 import tempfile
 import threading
@@ -121,6 +122,7 @@ def run_foreground(*, serve: Serve | None = None, environ: MutableMapping[str, s
     cfg = DemoConfig(return_url="/", home=str(home), ports=ports)
     print(f"ChimericMesh demo is running at http://{LOOPBACK}:{ports.http}/  (Ctrl+C to stop)", flush=True)
     code = 0
+    saved = _interrupt_on_stop_signals()
     try:
         code = (serve or _serve)(cfg, ports.http, watch_stdin=False, home=home)
     except KeyboardInterrupt:
@@ -129,7 +131,31 @@ def run_foreground(*, serve: Serve | None = None, environ: MutableMapping[str, s
         print(f"demo: could not run ({type(exc).__name__}: {exc})", file=sys.stderr)
         code = 1
     finally:
+        _restore_signals(saved)
         remove_home(home, root)
     return code
+def _interrupt(signum, frame) -> None:  # noqa: ARG001
+    raise KeyboardInterrupt
+def _interrupt_on_stop_signals() -> dict[int, object]:
+    """SIGTERM and SIGBREAK (Ctrl+Break, the Ctrl+C of a Windows process group) raise ``KeyboardInterrupt`` like
+    SIGINT. Uvicorn shuts down gracefully on them and then raises the signal again; with the default handler that
+    would end the process before the demo home is removed."""
+    saved: dict[int, object] = {}
+    if threading.current_thread() is not threading.main_thread():
+        return saved
+    for name in ("SIGTERM", "SIGBREAK"):
+        number = getattr(signal, name, None)
+        if number is not None:
+            try:
+                saved[number] = signal.signal(number, _interrupt)
+            except (OSError, ValueError):
+                pass
+    return saved
+def _restore_signals(saved: dict[int, object]) -> None:
+    for number, handler in saved.items():
+        try:
+            signal.signal(number, handler)
+        except (OSError, ValueError, TypeError):
+            pass
 if __name__ == "__main__":
     sys.exit(run_child(sys.argv[1:]))
