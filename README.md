@@ -13,9 +13,39 @@ Kiro agent ── MCP (stdio) ──> REST API ──> Hub
 
 ## Quick start
 
+### Install
+
+Install the `chimericmesh` command with [pipx](https://pipx.pypa.io/), or run it without installing through `uvx` from [uv](https://docs.astral.sh/uv/). Python 3.11 or newer.
+
+From GitHub:
+
+```powershell
+pipx install git+https://github.com/HarshitDhaduk/chimericmesh
+uvx --from git+https://github.com/HarshitDhaduk/chimericmesh chimericmesh
+```
+
+From PyPI (once the package is published):
+
+```powershell
+pipx install chimericmesh
+uvx chimericmesh
+```
+
+Then:
+
+```powershell
+chimericmesh                  # start the hub; dashboard at http://127.0.0.1:8000
+chimericmesh --version
+chimericmesh --help           # start | token --rotate | mcp | demo | --version | --help
+```
+
+`chimericmesh start` is the same as `chimericmesh`. `chimericmesh mcp` runs the MCP server for Kiro (see "MCP for Kiro"). The `demo` subcommand prints "demo is not installed in this build" until the demo mode ships.
+
+### From a checkout (contributors)
+
 ```powershell
 pip install -e ".[dev]"
-python -m chimericmesh        # dashboard at http://127.0.0.1:8000
+python -m chimericmesh        # same as `chimericmesh`, with the same arguments
 ```
 
 Ports (override with env vars): HTTP 8000, Syslog/UDP 5514, IRC 6667, Telnet 2323. Everything binds to 127.0.0.1 by default (`CHIMERICMESH_BIND`).
@@ -150,6 +180,34 @@ Run `python -m chimericmesh.mcp_server` (stdio) with `PYTHONPATH=src` and `CHIME
       "command": "python",
       "args": ["-m", "chimericmesh.mcp_server"],
       "env": { "PYTHONPATH": "src", "CHIMERICMESH_URL": "http://127.0.0.1:8000" }
+    }
+  }
+}
+```
+
+With the installed package (pipx or uvx, see "Install") no `PYTHONPATH` is needed:
+
+```json
+{
+  "mcpServers": {
+    "chimericmesh": {
+      "command": "chimericmesh",
+      "args": ["mcp"],
+      "env": { "CHIMERICMESH_URL": "http://127.0.0.1:8000" }
+    }
+  }
+}
+```
+
+Or without installing, through `uvx` (from PyPI once published; put `"--from", "git+https://github.com/HarshitDhaduk/chimericmesh"` before `"chimericmesh"` to run it from GitHub):
+
+```json
+{
+  "mcpServers": {
+    "chimericmesh": {
+      "command": "uvx",
+      "args": ["chimericmesh", "mcp"],
+      "env": { "CHIMERICMESH_URL": "http://127.0.0.1:8000" }
     }
   }
 }

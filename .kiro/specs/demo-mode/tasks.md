@@ -45,13 +45,13 @@ Rough total: about 28 working hours of agent time, so three days with review gap
     - Manual: reduced-motion on and off, 390 px.
     - Files: `web/index.html`, `tests/unit/test_dashboard_views.py` or a new `test_dashboard_scan_state.py`.
     - _Requirements: 1.5, 1.6_
-- [ ] 6. CLI: the `chimericmesh` command (M)
+- [x] 6. CLI: the `chimericmesh` command (M)
   - Write `tests/unit/test_cli_dispatch.py` first: `main([])` and `main(["start"])` call the start path; `["token","--rotate"]` unchanged (`test_main_token.py` stays green and untouched); `["mcp"]` calls the MCP run; `["demo"]` and `["demo-hub", ...]` call stubs; `["--version"]` prints `chimericmesh <version>` and exits 0; unknown or `["token"]` alone prints usage to stderr and exits 2; `--help` hides `demo-hub`. Start prints `ChimericMesh is running at http://127.0.0.1:8000  (Home page: Try the demo)` before the token line.
   - Edit `__main__.py` (`main` dispatch only; keep `rotate_token`, `MeshServer`, `build_server` as they are), add `[project.scripts]` to `pyproject.toml`. `demo` and `demo-hub` import `chimericmesh.demo.hub` lazily and print "demo is not installed in this build" until task 14 (so this task ships alone).
   - Verify: new tests, `test_main_token.py`, full suite; `python -m chimericmesh --version` and `python -m chimericmesh.mcp_server --help` unchanged.
   - Files: `__main__.py`, `pyproject.toml`, `tests/unit/test_cli_dispatch.py`.
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
-- [ ] 7. Packaging and install docs (M, parallel with 6 after its script entry exists)
+- [x] 7. Packaging and install docs (M, parallel with 6 after its script entry exists)
   - Tests first: `tests/unit/test_packaging_meta.py` (version read dynamically from `chimericmesh.__version__` and equal in metadata; `classifiers`, `urls`, `keywords`, `license`, `requires-python` present; dependencies unchanged in meaning; package data lists `web/*.html` and `catalog/*.json`) and `tests/unit/test_packaging_wheel.py` (marker `slow`; builds the wheel with `pip wheel . --no-deps --no-build-isolation`; asserts files and entry point inside; skips with a reason when `setuptools` or `wheel` is missing). Add the marker note to `pyproject.toml`.
   - Edit `pyproject.toml` (metadata; version `0.2.0` (D8), `authors = [{name = "Harshit Dhaduk", email = "dhadukharshit@gmail.com"}]` (D9), urls at `https://github.com/HarshitDhaduk/chimericmesh`). Write `docs/publishing.md`; add README "Install" (pipx and uvx, git and PyPI, `chimericmesh mcp` Kiro block, `python -m` kept for contributors). Update README tests that pin Quick start text (named in the design table).
   - Manual (needs `build` and `twine`, not run in CI): `python -m build`, `twine check dist/*`, clean venv install of the wheel, `chimericmesh --version`. The agent does not upload and stores no token.
