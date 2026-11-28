@@ -227,9 +227,13 @@ def test_terminal_panel_is_not_sticky_on_its_own():
     assert "z-index" not in _rule(css, "#termPanel")
 
 
-def test_right_column_sticks_as_one_unit_and_scrolls_inside():
+def test_right_column_flows_with_the_page():
+    """F1 (reverses e84d83e): the terminal and the Seance log scroll with the page, like the left column."""
     css = ds.load_page().split("</style>")[0]
-    rule = _rule(css, ".col.right")
-    assert "position: sticky" in rule and "overflow-y: auto" in rule and "max-height: calc(100vh - 32px)" in rule
+    blocks = re.findall(r"\.col\.right\s*\{([^}]*)\}", css)
+    for body in blocks:
+        assert "sticky" not in body and "max-height" not in body and "overflow" not in body, body
+    assert "The right column sticks" not in css
+    assert re.search(r"\.log\s*\{[^}]*max-height", css)  # only the log list keeps a bounded height
     narrow = css[css.index("@media (max-width: 960px)"):]
-    assert re.search(r"\.col\.right\s*\{[^}]*position: static", narrow)
+    assert re.search(r"\.col\s*\{[^}]*display: contents", narrow)

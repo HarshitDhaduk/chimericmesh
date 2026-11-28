@@ -26,7 +26,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Verify: `python -m pytest tests/unit/test_dashboard_token.py tests/unit/test_dashboard_ux.py -q`, then the whole suite.
   - Files: `web/index.html`, `tests/unit/test_dashboard_token.py` (new case only).
   - _Requirements: 1.2_
-- [ ] 3. F1: terminal and Séance log in normal page flow (S)
+- [x] 3. F1: terminal and Séance log in normal page flow (S)
   - Replace `test_right_column_sticks_as_one_unit_and_scrolls_inside` in `tests/unit/test_dashboard_a11y.py`: `.col.right` has no `position: sticky`, no `max-height`, no `overflow-y`; `.log` keeps its `max-height`; the 960 px rule keeps `display: contents` behavior for order. Watch it fail, then edit the CSS (line 43 to 48, remove the comment about sticking).
   - Verify: a11y and ux tests, full suite; Manual: screenshots at 1280 and 390 px (terminal and Séance log scroll with the page, no inner box on the column).
   - Files: `web/index.html`, `tests/unit/test_dashboard_a11y.py`.
