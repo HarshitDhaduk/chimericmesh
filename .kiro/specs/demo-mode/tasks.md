@@ -3,18 +3,18 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 Conventions for every task: write the tests first and watch them fail, then implement; run the new tests and `python -m pytest -q` (3363 passed on the baseline); no task edits an existing test except those in the design's "Baseline test edits" table, in the task named there. All tests use a temporary `CHIMERICMESH_HOME`, `:memory:` stores and free ports. Dashboard edits go through `src/chimericmesh/web/index.html` only, with `textContent`; the hook `.kiro/hooks/guard_innerhtml.py` stays on. New pure dashboard functions go in the PURE block and are tested from Python through node (see `tests/unit/test_dashboard_ux.py`), not by growing `SELFTEST_CASES` (cap 200 lines). One commit per task, message `feat(demo-mode): <task title>` (or `fix(...)`). Sizes are agent working time: S under 1 h, M 1 to 3 h, L 3 to 5 h.
 Cut line, if time runs out (in this order): tour steps 2 and 3 (task 17), scenario variety (one failing app instead of three, task 11). Never cut tasks 1, 8, 13, 15 (root cause, mute accounting, spawn safety, isolation and cleanup).
 Rough total: about 28 working hours of agent time, so three days with review gaps. Order below is the build order; tasks marked (parallel) can run beside the previous one.
-- [ ] 1. F3: find why the `proxy` service page stays empty (L, first)
-  - [ ] 1.1 Read-only look at the live hub (S)
+- [x] 1. F3: find why the `proxy` service page stays empty (L, first)
+  - [x] 1.1 Read-only look at the live hub (S)
     - Only `GET` requests to `http://127.0.0.1:8000` (`/api/ui-config`, `/api/services`, `/api/services/proxy`, `/api/stats`, `/api/events?limit=50`, `/api/events?service_id=proxy&limit=5`, `/api/incidents`), and read-only process facts (start time and command line of the hub). No POST, no restart, no file written in the real home.
     - Record: hub start time vs the commit that added services; every service listing `proxy-worker` or `proxy` in `app_names`; the `app`, `host` and `service_id` of the real incoming events (exact characters, with `repr`); whether the app is still sending; the incident's `service_id`.
     - Write `.agents/tasks/demo-mode-impl/f3-report.md` (facts only, hypothesis H1 to H5 from the design marked confirmed or ruled out).
     - _Requirements: 1.4_
-  - [ ] 1.2 Reproduce on an isolated hub (M)
+  - [x] 1.2 Reproduce on an isolated hub (M)
     - Temporary home, free ports, `CHIMERICMESH_DB` unset (file in the temp home). Run `examples/legacy_app/run.py` (already shown to work for 6 seconds on `b3bd98e`: `events_total` 29, `open_incidents` 1) and a burst generator that sends 100 000 or more RFC 3164 datagrams at the same listener, with the service created before, during and after the burst.
     - Watch `events_total`, `last_seen`, loop latency and `hub.events`. Compare with H4 (unbounded `asyncio.ensure_future` in `SyslogProtocol.datagram_received`) and H5 (a second service with the same app name).
     - Append the result to the report. If nothing reproduces, say which hypotheses remain and what data from the live hub would decide.
     - _Requirements: 1.3, 1.4_
-  - [ ] 1.3 Failing test, then the fix (M)
+  - [x] 1.3 Failing test, then the fix (M)
     - Write the regression test in `tests/unit/test_services_tagging_e2e.py` first (real UDP listener on a free port, service created before and after the first events, asserts R1.3 a to d). It must fail on the cause found in 1.1 or 1.2. If the cause is "events before the service existed" (D13: no retroactive tagging) or "stale hub", write the test for the visible signal instead (hub version in `/api/ui-config` and the page footer) plus a plain note on a service page that shows `never_seen` while the hub holds earlier events for its app names; do not re-tag history.
     - Implement the smallest fix; add the hub `version` to `/api/ui-config` (`__version__`) so the page and the report can show which code runs.
     - Verify: new test green, `python -m pytest -q` green, the report names mechanism, input and commit.

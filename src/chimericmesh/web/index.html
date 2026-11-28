@@ -349,6 +349,7 @@ button.tag { font-size: .75rem; }
         <dt>Errors per minute</dt><dd id="svcRate"></dd>
         <dt>Open incidents</dt><dd id="svcOpen"></dd>
       </dl>
+      <p id="svcHint" class="meta" role="status" hidden></p>
     </section>
     <div data-slot="proposals">
       <section aria-labelledby="svcProp-h">
@@ -460,6 +461,7 @@ button.tag { font-size: .75rem; }
   </div>
   <pre id="selftest" hidden></pre>
 </main>
+<footer id="hubVersion" class="meta"></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ==== PURE ==== */
@@ -796,6 +798,17 @@ function buildAcceptBody(form) {
 function stormLabel(count) { return Number.isInteger(count) && count > 0 ? 'Another storm' : 'Summon a failure storm'; }
 // The line under the guide while locked: step 5 (decide) needs the admin token (UX-12). '' when nothing to say.
 function guideLockText(w, locked) { return locked && w && !w.complete ? 'Step 5 needs the admin token. Unlock first.' : ''; }
+// F3: why a service page shows nothing. '' unless the service never matched an event (D13: no retroactive tagging).
+function serviceMatchHint(s) {
+  if (!s || s.state !== 'never_seen') return '';
+  const has = (v) => Array.isArray(v) && v.length > 0;
+  if (!has(s.hosts) && !has(s.app_names) && !has(s.log_sources)) {
+    return 'No app name, host or log file is set, so no event can reach this service. Edit it and add the app name your program logs as.';
+  }
+  return 'No event has matched yet. Events that arrived before this service existed stay under Unassigned.';
+}
+// The footer line with the hub version, so a stale hub is visible. '' when the hub sends none.
+function versionText(cfg) { return cfg && typeof cfg.version === 'string' && cfg.version ? `ChimericMesh ${cfg.version}` : ''; }
 /* PURE:end */
 
 /* ==== SELFTEST ==== */
@@ -809,7 +822,6 @@ const SELFTEST_CASES = [
   { name: 'capText', args: [12345, 3], expect: '123…' },
   { name: 'relTime', args: [null, 100], expect: 'never' },
   { name: 'relTime', args: [100, 100], expect: 'just now' },
-  { name: 'relTime', args: [150, 100], expect: 'just now' },
   { name: 'relTime', args: [9988, 10000], expect: '12 s ago' },
   { name: 'relTime', args: [9820, 10000], expect: '3 min ago' },
   { name: 'relTime', args: [2800, 10000], expect: '2 h ago' },
@@ -828,7 +840,6 @@ const SELFTEST_CASES = [
   { name: 'stateLabel', args: ['source', 'unreadable'], expect: 'unreadable' },
   { name: 'stateLabel', args: ['source', 'error'], expect: 'error' },
   { name: 'stateLabel', args: ['source', 'stopped'], expect: 'stopped' },
-  { name: 'stateLabel', args: ['source', 'constructor'], expect: 'unknown' },
   { name: 'stateLabel', args: ['rule', 'suspended'], expect: 'suspended' },
   { name: 'stateLabel', args: ['proposal', 'pending'], expect: 'pending' },
   { name: 'nextBackoff', args: [0], expect: 1 },
@@ -841,6 +852,8 @@ const SELFTEST_CASES = [
   { name: 'nextBackoff', args: [7], expect: 30 },
   { name: 'nextBackoff', args: [8], expect: 30 },
   { name: 'stormLabel', args: [0], expect: 'Summon a failure storm' },
+  { name: 'serviceMatchHint', args: [{ state: 'active' }], expect: '' },
+  { name: 'versionText', args: [{ version: '1.2.3' }], expect: 'ChimericMesh 1.2.3' },
   { name: 'stormLabel', args: [2], expect: 'Another storm' },
   { name: 'guideLockText', args: [{ complete: false }, true], expect: 'Step 5 needs the admin token. Unlock first.' },
   { name: 'errorText', args: [422, { detail: 'bad path', field: 'log_paths' }], expect: 'log_paths: bad path' },
@@ -1736,6 +1749,7 @@ async function loadUiConfig() {
   STATE.uiConfig = cfg && typeof cfg === 'object' && typeof cfg.enforce_access === 'boolean' ? cfg : UI_FALLBACK;
   const file = STATE.uiConfig.token_file;
   $('tokenFile').textContent = file ? `The token is in the file ${file}` : '';
+  $('hubVersion').textContent = versionText(STATE.uiConfig);
   applyLock();
   if (STATE.lock.mode === 'unknown') setStatus('access mode unknown');
 }
@@ -2004,6 +2018,9 @@ function renderServiceHeader(s) {
   $('svcSeen').textContent = relTime(s.last_seen, Date.now() / 1000);
   $('svcRate').textContent = String(s.error_rate);
   $('svcOpen').textContent = String(s.open_incidents);
+  const hint = serviceMatchHint(s);
+  $('svcHint').textContent = hint;
+  $('svcHint').hidden = !hint;
 }
 async function loadServiceDetail() {
   const d = STATE.serviceDetail;

@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from . import __version__
 from .agent.ports import AgentPorts
 from .agent.routes import build_router as build_agent_router
 from .agent.service import AgentService
@@ -374,7 +375,7 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
         enforcing = bool(access.enforce)
         token_path = access.token_path if enforcing else None
         return {"enforce_access": enforcing, "token_file": None if token_path is None else str(token_path),
-                "formats": list(FORMAT_NAMES), "protocols": list(KNOWN_PROTOCOLS)}
+                "formats": list(FORMAT_NAMES), "protocols": list(KNOWN_PROTOCOLS), "version": __version__}
 
     @app.get("/api/stats")
     async def stats():
