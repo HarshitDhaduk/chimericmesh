@@ -1,6 +1,10 @@
 """Fixed demo values and the return-URL check (demo-mode R4.10). Nothing here reads a request."""
 from __future__ import annotations
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlsplit
+from .ports import DemoPorts
 DEMO_MARKER = ".chimericmesh-demo"        # written into every demo home; deletion needs it
 HOME_PREFIX = "chimericmesh-demo-"
 FALLBACK_RETURN_URL = "/"
@@ -22,3 +26,13 @@ def validate_return_url(value: object) -> str:
     if port is not None and not 1 <= port <= 65535:
         return FALLBACK_RETURN_URL
     return value
+@dataclass
+class DemoConfig:
+    """What ``create_app(demo=...)`` needs to become the demo hub. ``spawner`` is None for the real launcher.
+    ``exit_hook`` is set by the process that runs the server; ``POST /api/demo/exit`` calls it."""
+    return_url: str
+    home: str
+    ports: DemoPorts
+    spawner: Any = None
+    exit_hook: Callable[[], None] | None = None
+    agent_poll: float = 1.0

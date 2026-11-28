@@ -1,5 +1,4 @@
 """The `chimericmesh` command (also ``python -m chimericmesh``): start the hub, rotate the token, run the MCP server."""
-import importlib
 import logging
 import os
 import sys
@@ -21,7 +20,6 @@ USAGE = """usage: chimericmesh [start | token --rotate | mcp | demo | --version 
   --help           print this text
 
 `python -m chimericmesh` takes the same arguments."""
-NO_DEMO = "demo is not installed in this build"
 GRACEFUL_SHUTDOWN_SECONDS = 3     # uvicorn cancels a request that is still held after this long (R1-M2)
 class MeshServer(uvicorn.Server):
     """A server whose exit request first wakes every held `wait_for_work` call.
@@ -77,20 +75,20 @@ def run_mcp() -> None:
     """The stdio MCP server, as `python -m chimericmesh.mcp_server` runs it."""
     from .mcp_server import mcp
     mcp.run()
-def _demo_module():
-    """The demo hub module, which a later task adds. Until then the demo commands say so and exit 1."""
-    try:
-        return importlib.import_module("chimericmesh.demo.hub")
-    except ModuleNotFoundError as exc:
-        if exc.name not in ("chimericmesh.demo", "chimericmesh.demo.hub"):
-            raise
-        print(NO_DEMO, file=sys.stderr)
-        sys.exit(1)
 def run_demo() -> None:
-    _demo_module().run_foreground()
+    """`chimericmesh demo`: the guided demo in this process, on its own throwaway data."""
+    from .demo import hub
+    code = hub.run_foreground()
+    if code:
+        sys.exit(code)
+
+
 def run_demo_hub(args: list[str]) -> None:
     """Internal: the throwaway hub the demo starts. Not listed in --help."""
-    _demo_module().run_child(args)
+    from .demo import hub
+    sys.exit(hub.run_child(args))
+
+
 def _usage_error() -> None:
     print(USAGE, file=sys.stderr)
     sys.exit(2)

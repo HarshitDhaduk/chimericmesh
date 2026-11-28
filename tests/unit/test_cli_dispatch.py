@@ -56,15 +56,26 @@ def test_unknown_or_malformed_arguments_print_usage_to_stderr_and_exit_2(paths, 
     assert "usage" in out.err.lower() and out.out == ""
     assert "demo-hub" not in out.err
     assert paths == []
-def test_demo_stubs_say_the_build_has_no_demo(capsys):
+def test_run_demo_runs_the_foreground_demo_and_exits_with_its_code(monkeypatch):
+    import chimericmesh.demo.hub as demo_hub
+    calls = []
+    monkeypatch.setattr(demo_hub, "run_foreground", lambda: calls.append("fg") or 0)
+    entry.run_demo()
+    assert calls == ["fg"]
+    monkeypatch.setattr(demo_hub, "run_foreground", lambda: 3)
     with pytest.raises(SystemExit) as info:
         entry.run_demo()
-    assert info.value.code == 1
-    assert "demo is not installed in this build" in capsys.readouterr().err
+    assert info.value.code == 3
+def test_run_demo_hub_runs_the_child_entry_with_the_arguments(monkeypatch):
+    import chimericmesh.demo.hub as demo_hub
+    seen = []
+    monkeypatch.setattr(demo_hub, "run_child", lambda args: seen.append(args) or 2)
     with pytest.raises(SystemExit) as info:
-        entry.run_demo_hub([])
-    assert info.value.code == 1
-    assert "demo is not installed in this build" in capsys.readouterr().err
+        entry.run_demo_hub(["--http-port", "41001"])
+    assert info.value.code == 2 and seen == [["--http-port", "41001"]]
+def test_the_stub_message_is_gone():
+    import inspect
+    assert not hasattr(entry, "NO_DEMO") and "not installed" not in inspect.getsource(entry)
 def test_run_mcp_runs_the_stdio_server(monkeypatch):
     import chimericmesh.mcp_server as server
     ran = []
