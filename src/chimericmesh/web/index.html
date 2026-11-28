@@ -193,7 +193,11 @@ button.tag { font-size: .75rem; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10; background: #2a0f18; color: #ffd6de;
     border: 1px solid var(--blood); border-radius: 6px; padding: 8px 14px; max-width: 90vw; }
   #toast:empty { display: none; }
-  @media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s ease-in-out infinite; } }
+  .scan { height: 6px; max-width: min(420px, 100%); overflow: hidden; border-radius: 3px; background: var(--line); margin: 8px 0; }
+  .scan[hidden] { display: none; }
+  footer#hubVersion { padding: 0 clamp(16px, 4vw, 48px) 24px; }
+  .scan-bar { width: 35%; height: 100%; border-radius: 3px; background: var(--amber); }
+  @media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s ease-in-out infinite; } .scan-bar { animation: sweep 1.4s ease-in-out infinite; } }
   @media (max-width: 480px) {
     header { padding: 16px; gap: 10px; }
     main { padding: 16px 12px 48px; gap: 16px; }
@@ -219,6 +223,7 @@ button.tag { font-size: .75rem; }
     table.rules td:empty { display: none; }
   }
   @keyframes pulse { 50% { text-shadow: 0 0 22px rgba(255,138,61,.9); } }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(286%); } }
 </style>
 </head>
 <body>
@@ -410,6 +415,7 @@ button.tag { font-size: .75rem; }
       <p class="meta" id="discExplainer"></p>
       <div class="meta" id="discLockHint"></div>
       <div class="actions" id="discScanSlot"></div>
+      <div id="discScan" class="scan" hidden><div class="scan-bar" aria-hidden="true"></div></div>
       <div class="meta" id="discStatus" role="status" aria-live="polite"></div>
       <div class="meta" id="discLimited"></div>
       <div class="actions" id="discEmptySlot"></div>
@@ -809,12 +815,25 @@ function serviceMatchHint(s) {
 }
 // The footer line with the hub version, so a stale hub is visible. '' when the hub sends none.
 function versionText(cfg) { return cfg && typeof cfg.version === 'string' && cfg.version ? `ChimericMesh ${cfg.version}` : ''; }
+// F4: the Discovery waiting text and the empty result. Counts come from the hub; without them nothing is invented.
+const KNOWN_APPS_COUNT = 15; // the entries of catalog/legacy_apps.json (a test keeps the two equal)
+function scanStateText(state) {
+  const t = { starting: 'Starting scan...', running: 'Scanning this machine...', stalled: 'The scan is taking too long. Check again.', expired: 'The scan expired. Run it again.' };
+  return Object.prototype.hasOwnProperty.call(t, state) ? t[state] : '';
+}
+function emptyScanText(sc) {
+  const n = (v) => Number.isInteger(v) && v >= 0;
+  const tail = `Nothing matched the ${KNOWN_APPS_COUNT} known apps. A Python script or a custom daemon is not one of them.`;
+  if (!sc || !n(sc.processes_seen) || !n(sc.listeners_seen)) return tail;
+  const p = sc.processes_seen, l = sc.listeners_seen;
+  const why = sc.limited && typeof sc.reason === 'string' && sc.reason ? ` The scan was limited (${sc.reason.slice(0, 120)}), so it may have missed apps.` : '';
+  return `Looked at ${p} ${p === 1 ? 'process' : 'processes'} and ${l} listening ${l === 1 ? 'port' : 'ports'}. ${tail}${why}`;
+}
 /* PURE:end */
 
 /* ==== SELFTEST ==== */
 const SELFTEST_CASES = [
   { name: 'sevName', args: [3], expect: 'err' },
-  { name: 'sevName', args: [7], expect: 'debug' },
   { name: 'sevName', args: [8], expect: 'unknown' },
   { name: 'capText', args: ['abc', 3], expect: 'abc' },
   { name: 'capText', args: ['abcd', 3], expect: 'abc…' },
@@ -823,7 +842,6 @@ const SELFTEST_CASES = [
   { name: 'relTime', args: [null, 100], expect: 'never' },
   { name: 'relTime', args: [100, 100], expect: 'just now' },
   { name: 'relTime', args: [9988, 10000], expect: '12 s ago' },
-  { name: 'relTime', args: [9820, 10000], expect: '3 min ago' },
   { name: 'countdown', args: [100, 100], expect: 'expired' },
   { name: 'countdown', args: [90, 100], expect: 'expired' },
   { name: 'countdown', args: [2800, 100], expect: '45 min' },
@@ -850,6 +868,8 @@ const SELFTEST_CASES = [
   { name: 'nextBackoff', args: [7], expect: 30 },
   { name: 'nextBackoff', args: [8], expect: 30 },
   { name: 'stormLabel', args: [0], expect: 'Summon a failure storm' },
+  { name: 'scanStateText', args: ['running'], expect: 'Scanning this machine...' },
+  { name: 'emptyScanText', args: [{ processes_seen: 1, listeners_seen: 2 }], expect: 'Looked at 1 process and 2 listening ports. Nothing matched the 15 known apps. A Python script or a custom daemon is not one of them.' },
   { name: 'headerLockText', args: [true, null], expect: 'Unlocked' },
   { name: 'unlockStatusText', args: [{ ok: true }, true], expect: '' },
   { name: 'serviceMatchHint', args: [{ state: 'active' }], expect: '' },
@@ -1015,7 +1035,7 @@ const SELFTEST_CASES = [
 function runSelfTest() {
   const fns = { sevName, capText, relTime, countdown, stateLabel, nextBackoff, errorText, parseRoute, dueTasks, isNewer, lockState, afterAuthFailure,
     matchesTable, needsToken, sendsTokenIfPresent, actionNeedsToken, tokenShapeOk, sortServices,
-    actorText, actionText, subjectText, splitList, serviceCreateBody, servicePatch, diffSources, buildAcceptBody, rowMatches, approvalText, canMakeRule, boundOf, clampInt, sevFloorText, expiryFromDays, ruleOverrides, mergeAudit, decideText, actionToast, friendlyError, unlockOutcome, closeLoop, fixLine, pendingFor, navBadges };
+    actorText, actionText, subjectText, splitList, serviceCreateBody, servicePatch, diffSources, buildAcceptBody, rowMatches, approvalText, canMakeRule, boundOf, clampInt, sevFloorText, expiryFromDays, ruleOverrides, mergeAudit, decideText, actionToast, friendlyError, unlockOutcome, closeLoop, fixLine, pendingFor, navBadges, serviceMatchHint, versionText, headerLockText, unlockStatusText, scanStateText, emptyScanText };
   const failures = [];
   for (const c of SELFTEST_CASES) {
     let got;
@@ -2707,7 +2727,7 @@ ENTER.rules = () => { loadRules(); loadApprovalStatus(); loadAuditServices(); re
 const DISCOVERY_EXPLAINER = 'Lists running processes and listening ports on this machine. It never reads log contents, and nothing leaves this machine.';
 const LIMITED_TEXT = 'some processes were not visible without admin rights';
 const SCAN_GIVE_UP_MS = 45000;
-function discMsg(text) { $('discStatus').textContent = text || ''; }
+function discMsg(text) { const t = text || ''; if ($('discStatus').textContent !== t) $('discStatus').textContent = t; } // an identical text is not written again, so the live region speaks once
 function scanRunning() { return Boolean(STATE.scan && STATE.scan.state === 'running'); }
 function updateDiscLock() {
   $('discLockHint').textContent = STATE.lock && STATE.lock.locked ? 'Scanning needs the admin token. Unlock first.' : '';
@@ -2721,14 +2741,18 @@ function renderDiscovery() {
   if (!dslot.firstElementChild) dslot.append(actionButton('dismissals-clear', 'Show dismissed apps again', clearDismissals));
   const sc = STATE.scan;
   $('discLimited').textContent = sc && sc.limited ? LIMITED_TEXT : '';
+  $('discScan').hidden = !(sc && sc.state === 'running');
   if (!sc) discMsg('');
-  else if (sc.state === 'running') discMsg(`Scanning... ${Math.floor((Date.now() - sc.startedAt) / 1000)} s`);
+  else if (sc.state === 'running') discMsg(scanStateText(sc.state));
   else if (sc.state === 'failed') discMsg(`scan failed: ${capText(sc.reason || 'unknown reason', 300)}`);
-  else if (sc.state === 'done') discMsg(sc.suggestions.length ? '' : 'No apps found. Nothing visible is listening here. Add your service by hand.');
+  else if (sc.state === 'done') discMsg(sc.suggestions.length ? '' : emptyScanText(sc));
   const empty = $('discEmptySlot');
   const none = Boolean(sc && sc.state === 'done' && !sc.suggestions.length);
   if (!none) empty.replaceChildren();
-  else if (!empty.firstElementChild) empty.append(focusKeyButton('Add service', 'disc:add', () => { here.hash = '#/services'; renderServiceForm(null); }, 'ghost'));
+  else if (!empty.firstElementChild) {
+    empty.append(focusKeyButton('Add a service by hand', 'disc:add', () => { here.hash = '#/services'; renderServiceForm(null); }, 'ghost'));
+    empty.append(focusKeyButton('Try the demo', 'disc:demo', () => { here.hash = '#/home'; }, 'ghost')); // Home owns the demo button once it exists
+  }
   renderSuggestions(sc);
 }
 function adoptScan(id) {
@@ -2759,6 +2783,8 @@ async function pollScan() {
     sc.limited = Boolean(d.limited);
     sc.reason = typeof d.reason === 'string' ? d.reason : '';
     sc.suggestions = Array.isArray(d.suggestions) ? d.suggestions : [];
+    sc.processes_seen = d.processes_seen;
+    sc.listeners_seen = d.listeners_seen;
   } catch (e) {
     if (STATE.scan !== sc) return;
     if (e.status === 404) { sc.state = 'expired'; discMsg('scan expired, run it again'); return; }

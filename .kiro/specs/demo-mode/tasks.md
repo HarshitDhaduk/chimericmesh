@@ -36,11 +36,11 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Add the rule to the README "Access control" section (the hub account's home, not the browser user's). No absolute user path appears in the README or the tests.
   - Files: `tests/unit/test_token_path_rule.py`, `README.md`.
   - _Requirements: 1.7_
-- [ ] 5. F4: scanning state and an honest empty result (M)
-  - [ ] 5.1 Counts in the scan result (S)
+- [x] 5. F4: scanning state and an honest empty result (M)
+  - [x] 5.1 Counts in the scan result (S)
     - Tests first in `tests/unit/test_discovery_engine.py` (new cases) and `test_discovery_routes.py`: `processes_seen` and `listeners_seen` are integers from the snapshot, no names, present in `GET /api/discovery/scans/{id}`; nothing else about raw data is kept (R2.7 still holds).
     - Files: `discovery/models.py`, `discovery/engine.py`, `discovery/manager.py`, `discovery/routes.py`.
-  - [ ] 5.2 Scanning animation and empty text (M)
+  - [x] 5.2 Scanning animation and empty text (M)
     - Pure `emptyScanText(scan)` and `scanStateText(state)` tested through node. CSS test: every `@keyframes` (the existing pulse and the new `sweep`) is used only inside `@media (prefers-reduced-motion: no-preference)`. Implement `div.scan` (sweeping bar, text "Scanning this machine...", `aria-live="polite"` announced once) and the empty message with the two actions ("Add a service by hand", "Try the demo"; the second links to Home until task 16 exists).
     - Manual: reduced-motion on and off, 390 px.
     - Files: `web/index.html`, `tests/unit/test_dashboard_views.py` or a new `test_dashboard_scan_state.py`.
