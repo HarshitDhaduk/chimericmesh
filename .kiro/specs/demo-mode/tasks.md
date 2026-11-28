@@ -31,7 +31,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Verify: a11y and ux tests, full suite; Manual: screenshots at 1280 and 390 px (terminal and Séance log scroll with the page, no inner box on the column).
   - Files: `web/index.html`, `tests/unit/test_dashboard_a11y.py`.
   - _Requirements: 1.1_
-- [ ] 4. F5: document and test the token path rule (S)
+- [x] 4. F5: document and test the token path rule (S)
   - Write `tests/unit/test_token_path_rule.py`: `resolve_token_path` and `ui-config.token_file` with `CHIMERICMESH_HOME` only, `CHIMERICMESH_TOKEN_FILE` only, both, neither (with `HOME` and `USERPROFILE` pointed at a temp dir), and `enforce_access` off (`token_file` is null). No code change expected.
   - Add the rule to the README "Access control" section (the hub account's home, not the browser user's). No absolute user path appears in the README or the tests.
   - Files: `tests/unit/test_token_path_rule.py`, `README.md`.
