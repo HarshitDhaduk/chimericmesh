@@ -123,12 +123,12 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Crash proof (same file): start the demo, then kill the supervising test process's stand-in parent (a helper script that starts the supervisor and is killed with `taskkill /F` on Windows or `SIGKILL` on POSIX); assert the demo hub and the three samples are gone within 5 seconds. Both branches run on their own platform; the other is skipped with a reason.
   - Manual: repeat with the real hub (`python -m chimericmesh` on free ports in a temp home, never the user's hub): stop button, Ctrl+C, `taskkill /F`, close the browser tab. Record results in `.agents/tasks/demo-mode-impl/cleanup-matrix.md`.
   - _Requirements: 4.1, 4.2, 4.8, 4.11, 5.7_
-- [ ] 16. Home view and the "Try the demo" flow (L)
-  - [ ] 16.1 Routes, nav and the flow logic (M)
+- [x] 16. Home view and the "Try the demo" flow (L)
+  - [x] 16.1 Routes, nav and the flow logic (M)
     - Tests first (node): `parseRoute` cases for `''`, `#/`, `#/home`, `#/overview`, unknown, with the existing route rows edited in place (no net lines added to `SELFTEST_CASES`); `demoStartState` (idle, starting, ready, failed, timeout at 20 s); `goToDemo` and `validateReturnUrl` (loopback http only); an empty hash always gives Home even after the user visited another view (no stored flag); nav test: Home first, every other view reachable in one click. Implement route, nav item, `STATE` fields, the start call with the intent header and the 500 ms polling.
     - Files: `web/index.html`, `tests/unit/test_dashboard_core.py` (the `#/` row), `tests/unit/test_dashboard_views.py`, `tests/unit/test_dashboard_home.py`.
     - _Requirements: 6.1, 6.3, 6.6_
-  - [ ] 16.2 Home page design (L)
+  - [x] 16.2 Home page design (L)
     - Load `skill::design-taste-frontend` before starting. Constraints that override the skill where they conflict: one file, no external asset (inline SVG and CSS only), `textContent` only, existing dark tokens and skull mark, 390 px, reduced motion, a11y tests. Build the sections in the design (hero with "Try the demo", "Connect my apps" and an "Open app" button to `#/overview`; Home on every visit, D1; diagram, live strip, install with copy buttons, footer with the version from `ui-config`). Copy lives in `HOME_COPY`.
     - Tests first: static content test (one `h1`, headings in order, "Try the demo" button, install commands equal the README's), a11y tests extended to the Home view (contrast, focus, targets), the guard-hook and static tests unchanged. Manual: screenshots at 1280, 768 and 390 px saved under `docs/screenshots/` with a note in the report; keyboard pass; reduced motion.
     - _Requirements: 6.2, 6.4, 6.5_
