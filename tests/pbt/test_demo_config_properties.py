@@ -1,4 +1,4 @@
-﻿"""Property 5 (demo-mode task 13.1): ``validate_return_url`` never raises and only accepts loopback http."""
+"""Property 5 (demo-mode task 13.1): ``validate_return_url`` never raises and only accepts loopback http."""
 from __future__ import annotations
 from urllib.parse import urlsplit
 from hypothesis import given, settings, strategies as st

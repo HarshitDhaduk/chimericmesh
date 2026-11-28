@@ -1,4 +1,4 @@
-﻿"""Demo environment (demo-mode task 13.1): an allow-list, never a copy of the parent's environment."""
+"""Demo environment (demo-mode task 13.1): an allow-list, never a copy of the parent's environment."""
 from __future__ import annotations
 from pathlib import Path
 import chimericmesh

@@ -1,4 +1,4 @@
-﻿"""Property 4 (demo-mode task 13.1): ``build_env`` never copies a name outside the allow-list."""
+"""Property 4 (demo-mode task 13.1): ``build_env`` never copies a name outside the allow-list."""
 from __future__ import annotations
 from hypothesis import given, settings, strategies as st
 from chimericmesh.demo.env import ALLOWED_NAMES, FIXED_NAMES, build_env

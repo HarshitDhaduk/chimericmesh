@@ -1,4 +1,4 @@
-﻿"""Free loopback ports for the demo hub (demo-mode R4.2): five distinct numbers, never the user's hub ports."""
+"""Free loopback ports for the demo hub (demo-mode R4.2): five distinct numbers, never the user's hub ports."""
 from __future__ import annotations
 import socket
 from collections.abc import Callable

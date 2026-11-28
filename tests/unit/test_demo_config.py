@@ -1,4 +1,4 @@
-﻿"""Demo config (demo-mode task 13.1): ``validate_return_url`` and the fixed demo constants."""
+"""Demo config (demo-mode task 13.1): ``validate_return_url`` and the fixed demo constants."""
 from __future__ import annotations
 import pytest
 from chimericmesh.demo.config import DEMO_MARKER, FALLBACK_RETURN_URL, validate_return_url

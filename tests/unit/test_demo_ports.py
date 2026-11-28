@@ -1,4 +1,4 @@
-﻿"""Demo ports (demo-mode task 13.1): five distinct loopback ports, never the user's hub ports."""
+"""Demo ports (demo-mode task 13.1): five distinct loopback ports, never the user's hub ports."""
 from __future__ import annotations
 import socket
 import pytest

@@ -1,6 +1,35 @@
-﻿"""Shared fakes for the demo launcher and supervisor tests (demo-mode task 13)."""
+"""Shared fakes for the demo launcher and supervisor tests (demo-mode task 13)."""
 from __future__ import annotations
+import os
 from pathlib import Path
+def pid_alive(pid: int) -> bool:
+    """True while a process with this pid exists and has not exited."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        handle = kernel32.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259                               # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
 class FakeHandle:
     """A child process that never exists. ``exits_on`` decides which step of the stop ladder ends it."""
     _next_pid = 40000
@@ -60,6 +89,6 @@ class FakeTime:
         await asyncio.sleep(0)
 def make_home(tmp_path: Path, name: str = "chimericmesh-demo-test") -> Path:
     home = tmp_path / name
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     (home / ".chimericmesh-demo").write_text("demo\n", encoding="utf-8")
     return home

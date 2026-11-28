@@ -1,4 +1,4 @@
-﻿"""Environment for demo children (demo-mode R4.2): built from an allow-list, never copied from the parent."""
+"""Environment for demo children (demo-mode R4.2): built from an allow-list, never copied from the parent."""
 from __future__ import annotations
 import os
 from collections.abc import Mapping

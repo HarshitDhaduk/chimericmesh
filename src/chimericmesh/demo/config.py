@@ -1,4 +1,4 @@
-﻿"""Fixed demo values and the return-URL check (demo-mode R4.10). Nothing here reads a request."""
+"""Fixed demo values and the return-URL check (demo-mode R4.10). Nothing here reads a request."""
 from __future__ import annotations
 from urllib.parse import urlsplit
 DEMO_MARKER = ".chimericmesh-demo"        # written into every demo home; deletion needs it
