@@ -1,0 +1,147 @@
+# Implementation Plan: demo-mode (V1.1)
+Requirements: [requirements.md](requirements.md). Design: [design.md](design.md). Property numbers are the numbered Correctness Properties in the design. Worktree: `E:\Projects\Kiroween-2026-demo`, branch `feat/demo-mode`. Never touch `E:\Projects\Kiroween-2026`, the user's hub (pid 20504, ports 8000, 5514, 6667, 2323) or the Kiro MCP servers. Do not push, do not create worktrees.
+Conventions for every task: write the tests first and watch them fail, then implement; run the new tests and `python -m pytest -q` (3363 passed on the baseline); no task edits an existing test except those in the design's "Baseline test edits" table, in the task named there. All tests use a temporary `CHIMERICMESH_HOME`, `:memory:` stores and free ports. Dashboard edits go through `src/chimericmesh/web/index.html` only, with `textContent`; the hook `.kiro/hooks/guard_innerhtml.py` stays on. New pure dashboard functions go in the PURE block and are tested from Python through node (see `tests/unit/test_dashboard_ux.py`), not by growing `SELFTEST_CASES` (cap 200 lines). One commit per task, message `feat(demo-mode): <task title>` (or `fix(...)`). Sizes are agent working time: S under 1 h, M 1 to 3 h, L 3 to 5 h.
+Cut line, if time runs out (in this order): task 14.4 (`chimericmesh demo`), tour steps 2 and 3 (task 17), scenario variety (one failing app instead of three, task 11). Never cut tasks 1, 8, 13, 15 (root cause, mute accounting, spawn safety, isolation and cleanup).
+Rough total: about 28 working hours of agent time, so three days with review gaps. Order below is the build order; tasks marked (parallel) can run beside the previous one.
+- [ ] 1. F3: find why the `proxy` service page stays empty (L, first)
+  - [ ] 1.1 Read-only look at the live hub (S)
+    - Only `GET` requests to `http://127.0.0.1:8000` (`/api/ui-config`, `/api/services`, `/api/services/proxy`, `/api/stats`, `/api/events?limit=50`, `/api/events?service_id=proxy&limit=5`, `/api/incidents`), and read-only process facts (start time and command line of the hub). No POST, no restart, no file written in the real home.
+    - Record: hub start time vs the commit that added services; every service listing `proxy-worker` or `proxy` in `app_names`; the `app`, `host` and `service_id` of the real incoming events (exact characters, with `repr`); whether the app is still sending; the incident's `service_id`.
+    - Write `.agents/tasks/demo-mode-impl/f3-report.md` (facts only, hypothesis H1 to H5 from the design marked confirmed or ruled out).
+    - _Requirements: 1.4_
+  - [ ] 1.2 Reproduce on an isolated hub (M)
+    - Temporary home, free ports, `CHIMERICMESH_DB` unset (file in the temp home). Run `examples/legacy_app/run.py` (already shown to work for 6 seconds on `b3bd98e`: `events_total` 29, `open_incidents` 1) and a burst generator that sends 100 000 or more RFC 3164 datagrams at the same listener, with the service created before, during and after the burst.
+    - Watch `events_total`, `last_seen`, loop latency and `hub.events`. Compare with H4 (unbounded `asyncio.ensure_future` in `SyslogProtocol.datagram_received`) and H5 (a second service with the same app name).
+    - Append the result to the report. If nothing reproduces, say which hypotheses remain and what data from the live hub would decide.
+    - _Requirements: 1.3, 1.4_
+  - [ ] 1.3 Failing test, then the fix (M)
+    - Write the regression test in `tests/unit/test_services_tagging_e2e.py` first (real UDP listener on a free port, service created before and after the first events, asserts R1.3 a to d). It must fail on the cause found in 1.1 or 1.2. If the cause is "events before the service existed" (Open question 13) or "stale hub", write the test for the visible signal instead (hub version in `/api/ui-config` and the page footer) and ask the user about retroactive tagging.
+    - Implement the smallest fix; add the hub `version` to `/api/ui-config` (`__version__`) so the page and the report can show which code runs.
+    - Verify: new test green, `python -m pytest -q` green, the report names mechanism, input and commit.
+    - Files: `listeners.py` or `services/*` (per cause), `api.py` (version), `tests/unit/test_services_tagging_e2e.py`, the report.
+    - _Requirements: 1.3, 1.4_
+- [ ] 2. F2: show "Unlocked" once (S)
+  - Write the failing test first: a pure `headerLockText(hasToken, lockState)` and `unlockStatusText(outcome, kept)` extracted through node; after a successful unlock the header text contains "Unlocked" exactly once (`#lockText` has it, `#status` is empty), failure texts and "token kept for this tab only" unchanged.
+  - Edit `index.html` (the submit handler near line 1727 stops passing `out.text` on success; `applyLock` keeps `#lockText`).
+  - Verify: `python -m pytest tests/unit/test_dashboard_token.py tests/unit/test_dashboard_ux.py -q`, then the whole suite.
+  - Files: `web/index.html`, `tests/unit/test_dashboard_token.py` (new case only).
+  - _Requirements: 1.2_
+- [ ] 3. F1: terminal and Séance log in normal page flow (S)
+  - Replace `test_right_column_sticks_as_one_unit_and_scrolls_inside` in `tests/unit/test_dashboard_a11y.py`: `.col.right` has no `position: sticky`, no `max-height`, no `overflow-y`; `.log` keeps its `max-height`; the 960 px rule keeps `display: contents` behavior for order. Watch it fail, then edit the CSS (line 43 to 48, remove the comment about sticking).
+  - Verify: a11y and ux tests, full suite; Manual: screenshots at 1280 and 390 px (terminal and Séance log scroll with the page, no inner box on the column).
+  - Files: `web/index.html`, `tests/unit/test_dashboard_a11y.py`.
+  - _Requirements: 1.1_
+- [ ] 4. F5: document and test the token path rule (S)
+  - Write `tests/unit/test_token_path_rule.py`: `resolve_token_path` and `ui-config.token_file` with `CHIMERICMESH_HOME` only, `CHIMERICMESH_TOKEN_FILE` only, both, neither (with `HOME` and `USERPROFILE` pointed at a temp dir), and `enforce_access` off (`token_file` is null). No code change expected.
+  - Add the rule to the README "Access control" section (the hub account's home, not the browser user's). No absolute user path appears in the README or the tests.
+  - Files: `tests/unit/test_token_path_rule.py`, `README.md`.
+  - _Requirements: 1.7_
+- [ ] 5. F4: scanning state and an honest empty result (M)
+  - [ ] 5.1 Counts in the scan result (S)
+    - Tests first in `tests/unit/test_discovery_engine.py` (new cases) and `test_discovery_routes.py`: `processes_seen` and `listeners_seen` are integers from the snapshot, no names, present in `GET /api/discovery/scans/{id}`; nothing else about raw data is kept (R2.7 still holds).
+    - Files: `discovery/models.py`, `discovery/engine.py`, `discovery/manager.py`, `discovery/routes.py`.
+  - [ ] 5.2 Scanning animation and empty text (M)
+    - Pure `emptyScanText(scan)` and `scanStateText(state)` tested through node. CSS test: every `@keyframes` (the existing pulse and the new `sweep`) is used only inside `@media (prefers-reduced-motion: no-preference)`. Implement `div.scan` (sweeping bar, text "Scanning this machine...", `aria-live="polite"` announced once) and the empty message with the two actions ("Add a service by hand", "Try the demo"; the second links to Home until task 16 exists).
+    - Manual: reduced-motion on and off, 390 px.
+    - Files: `web/index.html`, `tests/unit/test_dashboard_views.py` or a new `test_dashboard_scan_state.py`.
+    - _Requirements: 1.5, 1.6_
+- [ ] 6. CLI: the `chimericmesh` command (M)
+  - Write `tests/unit/test_cli_dispatch.py` first: `main([])` and `main(["start"])` call the start path; `["token","--rotate"]` unchanged (`test_main_token.py` stays green and untouched); `["mcp"]` calls the MCP run; `["demo"]` and `["demo-hub", ...]` call stubs; `["--version"]` prints `chimericmesh <version>` and exits 0; unknown or `["token"]` alone prints usage to stderr and exits 2; `--help` hides `demo-hub`. Start prints `ChimericMesh is running at http://127.0.0.1:8000  (Home page: Try the demo)` before the token line.
+  - Edit `__main__.py` (`main` dispatch only; keep `rotate_token`, `MeshServer`, `build_server` as they are), add `[project.scripts]` to `pyproject.toml`. `demo` and `demo-hub` import `chimericmesh.demo.hub` lazily and print "demo is not installed in this build" until task 14 (so this task ships alone).
+  - Verify: new tests, `test_main_token.py`, full suite; `python -m chimericmesh --version` and `python -m chimericmesh.mcp_server --help` unchanged.
+  - Files: `__main__.py`, `pyproject.toml`, `tests/unit/test_cli_dispatch.py`.
+  - _Requirements: 2.1, 2.2, 2.3, 2.4_
+- [ ] 7. Packaging and install docs (M, parallel with 6 after its script entry exists)
+  - Tests first: `tests/unit/test_packaging_meta.py` (version read dynamically from `chimericmesh.__version__` and equal in metadata; `classifiers`, `urls`, `keywords`, `license`, `requires-python` present; dependencies unchanged in meaning; package data lists `web/*.html` and `catalog/*.json`) and `tests/unit/test_packaging_wheel.py` (marker `slow`; builds the wheel with `pip wheel . --no-deps --no-build-isolation`; asserts files and entry point inside; skips with a reason when `setuptools` or `wheel` is missing). Add the marker note to `pyproject.toml`.
+  - Edit `pyproject.toml` (metadata; author per Open question 9, until answered use `maintainers = [{name = "ChimericMesh contributors"}]`, flagged in the report). Write `docs/publishing.md`; add README "Install" (pipx and uvx, git and PyPI, `chimericmesh mcp` Kiro block, `python -m` kept for contributors). Update README tests that pin Quick start text (named in the design table).
+  - Manual (needs `build` and `twine`, not run in CI): `python -m build`, `twine check dist/*`, clean venv install of the wheel, `chimericmesh --version`. The agent does not upload and stores no token.
+  - Files: `pyproject.toml`, `README.md`, `docs/publishing.md`, two test files.
+  - _Requirements: 2.5, 2.6, 2.7, 2.8, 2.9_
+- [ ] 8. Mute core: model, table, gate (L)
+  - [ ] 8.1 Pure list and migration (S)
+    - `tests/unit/test_mute_list.py` first: mute, unmute, idempotence, `drop` counts only while muted, snapshot. `tests/unit/test_mute_schema.py`: migration `mute:0100-service-mutes` applies on a fresh store and on one at the services migration. Create `mute/{__init__,models,mutelist,schema}.py`; register in `build_registry`; add the dependency-direction rows.
+    - _Requirements: 3.4_
+  - [ ] 8.2 Persistence with write-then-apply (S)
+    - Tests: a failing write leaves memory unchanged and the call raises (maps to 503 in 9); restart (reopen the store) keeps the set; deleting a service removes its mute in the same transaction.
+    - _Requirements: 3.4_
+  - [ ] 8.3 Gate in `Hub.ingest` and the stats skip (M)
+    - Tests first: `tests/unit/test_mute_gate.py` (muted event: no id, no `hub.events`, no `store.events.put`, no incident, no announcement, no SSE frame, `total_events` and `events_total` unchanged, `events_dropped` +1; unmuted again counts; open incident of a muted service stays as it was; a raising gate ingests the event; file source offsets advance, using the connectors test helpers). `tests/pbt/test_mute_properties.py` **Property 1** and **Property 2**.
+    - Edit `hub.py` (one slot and two lines in `ingest`), `services/registry.py` (`set_mute_check`, skip `observe`), `api.py` (wire list, store, gate; load at start).
+    - Verify: new tests, existing hub, tagging and stats tests, full suite, store benchmark unchanged (`CHIMERICMESH_SKIP_BENCH` not set once).
+    - _Requirements: 3.1, 3.2, 3.3, 3.5_
+- [ ] 9. Mute REST, status fields, audit (M)
+  - Tests first in `tests/unit/test_mute_routes.py`: PUT needs the token (401 without, limiter as usual), DELETE does not; both idempotent, 404 for unknown id, `unassigned` accepted; `GET /api/mutes`; `muted` and `events_dropped` in `GET /api/services` and `/{id}`; `POST /api/ingest` for a muted key gives 202, `id: 0`, `muted: true`; audit rows `service_muted` and `service_unmuted` with actor and id only; 503 when the write fails. `tests/unit/test_mute_no_agent.py`: MCP tool list and agent routes unchanged (golden), `route_owners.py` lists the new routes.
+  - Implement `mute/routes.py`, status fields (`services/status.py` and `services/models.py` only through a `mute_view` callable), the ingest response key. Update the tests that pin exact status key sets (named in the design).
+  - Files: `mute/routes.py`, `services/status.py`, `services/registry.py`, `api.py`, tests.
+  - _Requirements: 3.6, 3.7, 3.8, 3.10_
+- [ ] 10. Mute toggle in the dashboard (M)
+  - Tests first (node, PURE block): `muteLabel(muted, locked)`, `droppedText(n)`, `mutePillText`. Static tests: button has `aria-pressed`; the Unassigned confirmation is inline (no `window.confirm`); "Unmute" has no `data-action` lock attribute; touch targets 44 px at 390 px.
+  - Implement the button in the service card, the service page header and the Unassigned card; the "Muted" pill; refresh from `/api/services`. Manual: keyboard, screen reader label "Mute orders-api, button, not pressed", 390 px.
+  - Files: `web/index.html`, `tests/unit/test_dashboard_mute.py`.
+  - _Requirements: 3.9_
+- [ ] 11. Sample apps and scenarios (M, parallel with 8 to 10)
+  - Tests first: `tests/unit/test_demo_scenario.py` (deterministic by tick; quiet start then failure; each app's text is classified by `diagnostics` into its expected category and opens an incident when fed to a hub through the real parser: use `parse_syslog`, `telnet_to_event`, `irc_to_event` and `Hub.ingest`; at most 5 lines per second), `tests/pbt/test_demo_scenario_properties.py` **Property 3**, `tests/unit/test_demo_apps_static.py` (AST: `demo/apps/*` import only stdlib and `chimericmesh.demo.scenario`; no `subprocess`; no `socket` use outside `common.py`). Real-socket test on loopback: start each app function against a local UDP, TCP or IRC fake for 2 seconds, assert it sends, strips CR/LF/NUL, and exits on stdin end-of-file.
+  - Create `demo/__init__.py`, `demo/scenario.py`, `demo/apps/{__init__,__main__,common,orders_api,spooler,mail_bridge}.py`. Host is the real computer name (U5). Add the dependency rows for group `demo-apps`.
+  - Files: about 8 new source files, 3 test files (no existing file changes except `test_dependency_direction.py` rows).
+  - _Requirements: 5.1, 5.2, 5.3_
+- [ ] 12. Demo catalog, discovery deltas, demo scan engine (M)
+  - [ ] 12.1 Network-only catalog entries (S)
+    - Tests first in `tests/unit/test_discovery_catalog.py` (new cases): `network_only` entry with empty OS lists is valid only with `app_names` and `protocols` (names the failing field otherwise); a non-network entry with empty lists stays invalid; the real catalog has no `network_only` entry; `load_catalog(known_formats, resource=...)` accepts only two fixed names. Create `catalog/demo_apps.json`; extend `discovery/catalog.py`.
+    - _Requirements: 5.4_
+  - [ ] 12.2 Accept without paths (S)
+    - Tests first in `tests/unit/test_discovery_accept.py` (new cases): a `network_only` suggestion accepts with `log_paths: []`, creates a service with `app_names`, `protocols: ["syslog-udp"]` and no sources, and audits it; the same body for a normal suggestion gives 422 "select 1 to 20 log paths"; the suggestion model carries `network_only`, `protocols`, `app_names`.
+    - Files: `discovery/accept.py`, `discovery/match.py`, `discovery/models.py`, `discovery/routes.py`.
+    - _Requirements: 5.6_
+  - [ ] 12.3 Demo scan engine (S)
+    - Tests first in `tests/unit/test_demo_engine.py`: engine signature matches `run_scan_sync`; with the OS runner patched to raise, a scan returns three suggestions from a fake sample supervisor list; no OS tool, file or network call (patched to fail); scan JSON has `demo: true`. Create `demo/engine.py`.
+    - _Requirements: 5.5_
+- [ ] 13. Demo supervisor, launcher, environment, ports (L)
+  - [ ] 13.1 Environment, ports, config (S)
+    - Tests first: `tests/unit/test_demo_env.py` with hostile parent environments (`CHIMERICMESH_DB`, `_WEBHOOK_URL`, `_TOKEN_FILE`, `_OPERATORS`, `PYTHONPATH`, `HOME`) and `tests/pbt/test_demo_env_properties.py` **Property 4**; `tests/unit/test_demo_ports.py` (five distinct loopback ports, `NoFreePorts` after 20 failures with a fake binder). Create `demo/{env,ports,config}.py` with `validate_return_url` and **Property 5** test.
+    - _Requirements: 4.2, 4.5, 4.10_
+  - [ ] 13.2 Launcher with the one process-creation point (M)
+    - Tests first: `tests/unit/test_demo_launcher.py` (argument lists start with `sys.executable`, `-m`, one of two module names; `app_id` outside `SAMPLE_APP_IDS` raises; creation flags per platform with `os.name` patched; `shell` never set) and **Property 6**. Edit `tests/unit/test_no_process_spawn.py` `ALLOWED_FILES` (add `demo/launcher.py`) in this task, and the dependency rows. Create `demo/launcher.py` (`Spawner` protocol, `PopenSpawner`, `FakeSpawner` lives in tests).
+    - _Requirements: 4.3, 4.4_
+  - [ ] 13.3 Supervisor state machine (M)
+    - Tests first: `tests/unit/test_demo_supervisor.py` with `FakeSpawner`, fake clock and fake readiness (start, double start returns running status, 429 within 2 s, failed readiness kills and cleans, stop order: close stdin, wait, terminate, kill, remove home only with marker and inside temp, expiry at 30 min, `aclose` stops a running demo, stale `chimericmesh-demo-*` cleanup older than 1 hour with marker only). Create `demo/supervisor.py`.
+    - _Requirements: 4.1, 4.7, 4.8, 4.9_
+- [ ] 14. Demo hub, routes, agent, foreground command (L)
+  - [ ] 14.1 `create_app(demo=...)` and the child entry (M)
+    - Tests first: `tests/unit/test_demo_hub.py` (normal `create_app()` route table and `ui-config` identical to baseline; with `demo`, `ui-config` has `demo: true` and `return_url`; the demo app loads the demo catalog and engine; `run_child` refuses to start without `CHIMERICMESH_DEMO=1`, the marker file or `:memory:`; `watch_stdin` calls its callback on end-of-file, tested with a pipe). Create `demo/{watch,hub}.py`; edit `api.py` (one keyword, four small branches).
+    - _Requirements: 4.2, 4.8, 4.10, 5.4_
+  - [ ] 14.2 Demo routes on both hubs (M)
+    - Tests first: `tests/unit/test_demo_routes.py` (start without the intent header gives 400 and starts nothing; with it, a fake supervisor is called; status shapes; stop; exit on the demo hub; no CORS headers on any response; Host check still applies; route owners). Create `demo/routes.py`; wire the supervisor into the real hub's lifespan shutdown sequence in `api.py`.
+    - _Requirements: 4.6, 4.7, 4.10_
+  - [ ] 14.3 Demo agent and sample supervisor in the lifespan (S)
+    - Tests first: `tests/unit/test_demo_agent.py` (creates one proposal with decider `demo-agent` after the first open incident, never completes it, stops with the lifespan; absent when `demo` is None) and sample supervisor start and stop with `FakeSpawner`. Create `demo/agent.py`.
+    - _Requirements: 5.7, 7.3_
+  - [ ] 14.4 `chimericmesh demo` in the foreground (S, cut-line item)
+    - Tests first: dispatch calls `run_foreground`; it uses a fresh temp home and no stdin watch; Ctrl+C path stops samples (fake). Replace the stubs from task 6.
+    - _Requirements: 4.12, 2.2_
+- [ ] 15. Isolation and cleanup proof with real processes (M)
+  - `tests/unit/test_demo_isolation.py` (marker `slow`, skipped with `CHIMERICMESH_SKIP_BENCH=1`): with `HOME`, `USERPROFILE` and `CHIMERICMESH_HOME` set to a canary directory (and a canary database file), run a complete demo using the real `PopenSpawner` on free ports: `ui-config` says `demo: true`; a demo scan returns three suggestions; accept them; each service page shows events and an incident within 30 seconds; a local webhook listener set as `CHIMERICMESH_WEBHOOK_URL` in the parent receives nothing; stop; assert the canary directory and database are byte-identical, no `chimericmesh-demo-*` directory remains and no child process remains (psutil-free check: the pids from the supervisor no longer exist).
+  - Crash proof (same file): start the demo, then kill the supervising test process's stand-in parent (a helper script that starts the supervisor and is killed with `taskkill /F` on Windows or `SIGKILL` on POSIX); assert the demo hub and the three samples are gone within 5 seconds. Both branches run on their own platform; the other is skipped with a reason.
+  - Manual: repeat with the real hub (`python -m chimericmesh` on free ports in a temp home, never the user's hub): stop button, Ctrl+C, `taskkill /F`, close the browser tab. Record results in `.agents/tasks/demo-mode-impl/cleanup-matrix.md`.
+  - _Requirements: 4.1, 4.2, 4.8, 4.11, 5.7_
+- [ ] 16. Home view and the "Try the demo" flow (L)
+  - [ ] 16.1 Routes, nav and the flow logic (M)
+    - Tests first (node): `parseRoute` cases for `''`, `#/`, `#/home`, `#/overview`, unknown, with the existing route rows edited in place (no net lines added to `SELFTEST_CASES`); `demoStartState` (idle, starting, ready, failed, timeout at 20 s); `goToDemo` and `validateReturnUrl` (loopback http only); nav test: Home first, every other view reachable in one click. Implement route, nav item, `STATE` fields, the start call with the intent header and the 500 ms polling.
+    - Files: `web/index.html`, `tests/unit/test_dashboard_core.py` (the `#/` row), `tests/unit/test_dashboard_views.py`, `tests/unit/test_dashboard_home.py`.
+    - _Requirements: 6.1, 6.3, 6.6_
+  - [ ] 16.2 Home page design (L)
+    - Load `skill::design-taste-frontend` before starting. Constraints that override the skill where they conflict: one file, no external asset (inline SVG and CSS only), `textContent` only, existing dark tokens and skull mark, 390 px, reduced motion, a11y tests. Build the sections in the design (hero, diagram, live strip, install with copy buttons, footer with the version from `ui-config`). Copy lives in `HOME_COPY`.
+    - Tests first: static content test (one `h1`, headings in order, "Try the demo" button, install commands equal the README's), a11y tests extended to the Home view (contrast, focus, targets), the guard-hook and static tests unchanged. Manual: screenshots at 1280, 768 and 390 px saved under `docs/screenshots/` with a note in the report; keyboard pass; reduced motion.
+    - _Requirements: 6.2, 6.4, 6.5_
+- [ ] 17. Guided tour (L)
+  - Tests first (node): `tourReduce` for next, back, skip, show, route auto-advance, bounds; `TOUR_STEPS` has 7 entries, each target exists as a `data-tour` value in the markup (static test), each body at most 200 characters. Implement the panel (`aside`, focus to title on each step, `aria-live="polite"`, `tour-target` highlight under reduced-motion rules), `sessionStorage` key `cm_tour` (never the token), the demo banner and "Exit demo" button, and the real hub's one-time "Demo closed. Your data was not touched." message.
+  - Integration test in Python: demo hub app (`TestClient`) serves a page whose `ui-config` has `demo: true`; every `data-tour` target in the markup is present.
+  - Manual: full tour on Windows in Edge at 1280 and 390 px with the keyboard only; the three sample incidents appear, discovery accepts the three apps, the demo proposal can be approved, Mute works and the counter rises, Exit demo returns to the real Home and the real data is unchanged.
+  - Files: `web/index.html`, `tests/unit/test_dashboard_tour.py`.
+  - _Requirements: 7.1, 7.2, 7.4, 7.5_
+- [ ] 18. Docs and the demo script (S)
+  - README: install routes (done in 7), "Try the demo", Mute, the token path rule (done in 4), `chimericmesh demo`. Update `docs/demo-script.md` and `docs/kiro-usage.md` only where the old first minute is replaced by "Try the demo". Add a README test that every command in the Install block is also in `docs/publishing.md`.
+  - Files: `README.md`, `docs/demo-script.md`, `docs/kiro-usage.md`, one test.
+  - _Requirements: 2.8, 2.9, 8.2_
+- [ ] 19. Final gate and report (S)
+  - Run `python -m pytest -q` (all green, count reported against 3363), the slow tests once, `git status` clean, the 200-line self-test cap test, the guard hook test. Confirm nothing under `E:\Projects\Kiroween-2026` or the real `~/.chimericmesh` changed (timestamps checked before and after). Write `.agents/tasks/demo-mode-impl/final-report.md` and `f6-findings.md`: F3 mechanism and commit, F5 rule, every F6 item with view, steps, expected, actual (including the `:memory:` plus default access finding from the design), screenshots, cut-line decisions, open questions still unanswered. No push.
+  - _Requirements: 1.8, 8.1, 8.3_
