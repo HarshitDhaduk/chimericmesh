@@ -176,7 +176,7 @@ def test_moved_approval_text_cases():
 def test_moved_due_tasks_and_route_cases():
     task = "[{ id: 'b', every: 5000, last: 0, view: '*' }]"
     assert run_pure(f"dueTasks({task}, 5000, 'rules', true)") == ["b"]
-    assert run_pure("parseRoute('#/nope')") == {"view": "overview"}
+    assert run_pure("parseRoute('#/nope')") == {"view": "home"}  # an unknown hash lands on Home (demo-mode task 16)
 
 
 def test_moved_text_cases():

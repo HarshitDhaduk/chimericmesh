@@ -105,13 +105,13 @@ def tags():
     return ds.html_parser().tags
 
 
-def test_nav_has_four_buttons_and_the_view_containers_exist():
+def test_nav_has_five_buttons_and_the_view_containers_exist():
     page = ds.load_page()
     nav = re.search(r'<nav aria-label="Views">(.*?)</nav>', page, re.S)
     assert nav, "nav aria-label=Views"
-    assert len(re.findall(r"<button\b", nav.group(1))) == 4
+    assert len(re.findall(r"<button\b", nav.group(1))) == 5  # Home first (demo-mode task 16)
     containers = {a.get("data-view") for t, a in tags() if t == "div" and a.get("data-view")}
-    assert {"overview", "services", "discovery", "rules"} <= containers
+    assert {"home", "overview", "services", "discovery", "rules"} <= containers
 
 
 def test_overview_content_is_inside_view_overview():
