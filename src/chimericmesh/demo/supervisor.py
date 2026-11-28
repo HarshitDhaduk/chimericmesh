@@ -25,7 +25,7 @@ from .ports import DemoPorts, pick_ports
 MIN_RESTART_GAP = 2.0          # seconds between a stop and the next start (answer 429 before that)
 READY_TIMEOUT = 20.0
 READY_INTERVAL = 0.25
-STALE_AFTER = 3600.0           # an abandoned home this old, with the marker, is removed at the next start
+STALE_AFTER = 3600.0           # a marked home whose marker (the heartbeat) was not touched this long is abandoned
 class DemoState(str, Enum):
     OFF = "off"
     STARTING = "starting"
@@ -111,7 +111,10 @@ def remove_home(path: str | os.PathLike[str], temp_root: str | os.PathLike[str],
     return False
 def cleanup_stale(temp_root: str | os.PathLike[str], *, wall_clock: Callable[[], float] = time.time,
                   max_age: float = STALE_AFTER, keep: Path | None = None) -> list[str]:
-    """Remove demo homes older than ``max_age`` seconds that carry the marker (left by a hub that died)."""
+    """Remove demo homes that carry the marker and whose heartbeat is older than ``max_age`` seconds.
+    The heartbeat is the marker's modification time. The running demo hub touches it every ``HEARTBEAT_INTERVAL``
+    seconds (demo/watch.py), so a demo that has run for days is kept, and one whose hub died goes quiet and is
+    removed at a later start."""
     root = Path(temp_root)
     removed: list[str] = []
     try:
@@ -123,7 +126,7 @@ def cleanup_stale(temp_root: str | os.PathLike[str], *, wall_clock: Callable[[],
         try:
             if (not entry.name.startswith(HOME_PREFIX) or entry.is_symlink() or not entry.is_dir()
                     or (keep is not None and entry == keep) or not (entry / DEMO_MARKER).is_file()
-                    or now - entry.stat().st_mtime <= max_age):
+                    or now - (entry / DEMO_MARKER).stat().st_mtime <= max_age):
                 continue
         except OSError:
             continue

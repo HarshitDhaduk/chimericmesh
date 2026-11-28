@@ -136,7 +136,7 @@ browser: Home (R:8000) --"Try the demo"--> demo page (D:port)  --"Exit demo"--> 
 | No free ports | 503 plain message |
 | Demo hub does not answer in 20 s | state `failed`, process killed, home removed, `reason` from the last cleaned log line |
 | Demo hub exits by itself | state `off`, home removed |
-| Real hub killed | demo hub and samples exit on stdin end-of-file within 5 s; the temporary home is left (the hub that would clean it is gone) and the next demo start removes `chimericmesh-demo-*` directories older than 1 hour that carry the marker |
+| Real hub killed | demo hub and samples exit on stdin end-of-file within 5 s; the temporary home is left (the hub that would clean it is gone). The running demo hub touches the marker file every 60 s (heartbeat, `demo/watch.py`), so after its death the marker goes quiet, and the next demo start removes `chimericmesh-demo-*` directories that carry the marker and whose marker was last touched more than 1 hour ago. Age does not matter, only the heartbeat, so a demo that runs for days is never removed |
 | Sample app exits | the demo scan stops reporting it; the demo keeps running |
 | Return URL invalid | falls back to `/` |
 ## Security notes

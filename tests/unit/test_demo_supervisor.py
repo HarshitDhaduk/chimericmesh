@@ -8,7 +8,8 @@ import threading
 import time
 from pathlib import Path
 import pytest
-from demo_helpers import FakeSpawner, FakeTime
+from demo_helpers import FakeSpawner, FakeTime, make_home
+from chimericmesh.demo.watch import HEARTBEAT_INTERVAL, start_heartbeat
 from chimericmesh.demo import supervisor as sup_mod
 from chimericmesh.demo.config import DEMO_MARKER, HOME_PREFIX
 from chimericmesh.demo.launcher import HUB_MODULE
@@ -299,6 +300,8 @@ def test_cleanup_stale_removes_only_old_marked_demo_homes(tmp_path):
         if marker:
             (d / DEMO_MARKER).write_text("x")
         stamp = time.time() - age
+        if marker:
+            os.utime(d / DEMO_MARKER, (stamp, stamp))   # the heartbeat is the marker's modification time
         os.utime(d, (stamp, stamp))
         return d
     old = make(f"{HOME_PREFIX}old", True, 2 * 3600)
@@ -309,12 +312,57 @@ def test_cleanup_stale_removes_only_old_marked_demo_homes(tmp_path):
     removed = cleanup_stale(root, wall_clock=time.time)
     assert removed == [old.name]
     assert not old.exists() and young.exists() and unmarked.exists() and foreign.exists()
+def test_cleanup_keeps_an_old_home_whose_heartbeat_is_fresh(tmp_path):
+    root = tmp_path / "tmp"
+    root.mkdir()
+    live = root / f"{HOME_PREFIX}live"
+    live.mkdir()
+    marker = live / DEMO_MARKER
+    marker.write_text("x")
+    old = time.time() - 30 * 3600           # created a day ago: the demo has no time limit
+    os.utime(live, (old, old))
+    os.utime(marker, (time.time() - 90, time.time() - 90))
+    assert cleanup_stale(root, wall_clock=time.time) == []
+    assert live.exists()
+    os.utime(marker, (time.time() - 2 * 3600, time.time() - 2 * 3600))
+    assert cleanup_stale(root, wall_clock=time.time) == [live.name]
+    assert not live.exists()
+
+def test_the_stale_bound_is_far_above_the_heartbeat_interval():
+    assert sup_mod.STALE_AFTER >= 10 * HEARTBEAT_INTERVAL
+
+def test_heartbeat_touches_the_marker_until_stopped(tmp_path):
+    home = make_home(tmp_path)
+    marker = home / DEMO_MARKER
+    os.utime(marker, (1.0, 1.0))
+    stop = threading.Event()
+    thread = start_heartbeat(home, stop, interval=0.05)
+    deadline = time.time() + 5
+    while marker.stat().st_mtime < time.time() - 5 and time.time() < deadline:
+        time.sleep(0.02)
+    assert marker.stat().st_mtime > time.time() - 5
+    stop.set()
+    thread.join(2)
+    assert not thread.is_alive()
+    os.utime(marker, (1.0, 1.0))
+    time.sleep(0.15)
+    assert marker.stat().st_mtime == 1.0, "no touch after stop"
+
+def test_heartbeat_survives_a_missing_marker(tmp_path):
+    stop = threading.Event()
+    thread = start_heartbeat(tmp_path / "gone", stop, interval=0.01)
+    time.sleep(0.05)
+    assert thread.is_alive()
+    stop.set()
+    thread.join(2)
+
 def test_start_cleans_stale_homes_but_not_its_own(tmp_path):
     rig = Rig(tmp_path)
     stale = rig.temp_root / f"{HOME_PREFIX}stale"
     stale.mkdir()
     (stale / DEMO_MARKER).write_text("x")
     old = time.time() - 7200
+    os.utime(stale / DEMO_MARKER, (old, old))
     os.utime(stale, (old, old))
     async def go():
         await rig.sup.start()
