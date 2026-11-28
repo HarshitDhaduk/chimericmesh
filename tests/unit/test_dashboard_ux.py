@@ -237,7 +237,7 @@ def test_ux04_unlock_checks_the_token_with_a_privileged_read_before_saying_unloc
     wire = code("wireUnlock")
     assert "async (ev)" in wire
     assert "request('GET', '/api/discovery/dismissals')" in wire
-    assert wire.index("request('GET', '/api/discovery/dismissals')") < wire.index("setStatus(kept ? out.text")
+    assert wire.index("request('GET', '/api/discovery/dismissals')") < wire.index("setStatus(unlockStatusText(out, kept))")
     assert "'Unlocked'" in pure_block()  # the only place the word is produced is unlockOutcome(200)
     assert "unlockOutcome(" in wire and "clearToken()" in wire
     assert "'Token saved" not in ds.script_text()

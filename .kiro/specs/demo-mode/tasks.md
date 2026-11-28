@@ -20,7 +20,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
     - Verify: new test green, `python -m pytest -q` green, the report names mechanism, input and commit.
     - Files: `listeners.py` or `services/*` (per cause), `api.py` (version), `tests/unit/test_services_tagging_e2e.py`, the report.
     - _Requirements: 1.3, 1.4_
-- [ ] 2. F2: show "Unlocked" once (S)
+- [x] 2. F2: show "Unlocked" once (S)
   - Write the failing test first: a pure `headerLockText(hasToken, lockState)` and `unlockStatusText(outcome, kept)` extracted through node; after a successful unlock the header text contains "Unlocked" exactly once (`#lockText` has it, `#status` is empty), failure texts and "token kept for this tab only" unchanged.
   - Edit `index.html` (the submit handler near line 1727 stops passing `out.text` on success; `applyLock` keeps `#lockText`).
   - Verify: `python -m pytest tests/unit/test_dashboard_token.py tests/unit/test_dashboard_ux.py -q`, then the whole suite.

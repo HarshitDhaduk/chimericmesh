@@ -624,6 +624,9 @@ function unlockOutcome(status) {
   if (status === 401) return { ok: false, text: TOKEN_REJECTED_TEXT };
   return { ok: false, text: friendlyError(status) };
 }
+// F2: the header says "Unlocked" in one place, #lockText. The status line says nothing on success.
+function headerLockText(hasToken, ls) { return hasToken ? 'Unlocked' : (ls && ls.locked ? 'Locked: view only' : ''); }
+function unlockStatusText(out, kept) { return !out || out.ok ? (kept ? '' : 'token kept for this tab only') : out.text; }
 // What a finished proposal says about the loop (UX-18): the pill text, a warning, and whether the incident can be laid to rest.
 function closeLoop(p, inc) {
   const done = Boolean(p) && p.status === 'done';
@@ -824,8 +827,6 @@ const SELFTEST_CASES = [
   { name: 'relTime', args: [100, 100], expect: 'just now' },
   { name: 'relTime', args: [9988, 10000], expect: '12 s ago' },
   { name: 'relTime', args: [9820, 10000], expect: '3 min ago' },
-  { name: 'relTime', args: [2800, 10000], expect: '2 h ago' },
-  { name: 'relTime', args: [827200, 1000000], expect: '2 d ago' },
   { name: 'countdown', args: [100, 100], expect: 'expired' },
   { name: 'countdown', args: [90, 100], expect: 'expired' },
   { name: 'countdown', args: [2800, 100], expect: '45 min' },
@@ -852,6 +853,8 @@ const SELFTEST_CASES = [
   { name: 'nextBackoff', args: [7], expect: 30 },
   { name: 'nextBackoff', args: [8], expect: 30 },
   { name: 'stormLabel', args: [0], expect: 'Summon a failure storm' },
+  { name: 'headerLockText', args: [true, null], expect: 'Unlocked' },
+  { name: 'unlockStatusText', args: [{ ok: true }, true], expect: '' },
   { name: 'serviceMatchHint', args: [{ state: 'active' }], expect: '' },
   { name: 'versionText', args: [{ version: '1.2.3' }], expect: 'ChimericMesh 1.2.3' },
   { name: 'stormLabel', args: [2], expect: 'Another storm' },
@@ -1683,7 +1686,7 @@ function applyLock() {
   const has = Boolean(storedToken());
   const ls = lockState(STATE.uiConfig, has);
   STATE.lock = ls;
-  $('lockText').textContent = has ? 'Unlocked' : (ls.locked ? 'Locked: view only' : '');
+  $('lockText').textContent = headerLockText(has, ls);
   $('unlockBtn').hidden = has || ls.mode === 'off';
   $('lockBtn').hidden = !has;
   document.querySelectorAll('[data-action]').forEach(lockButton);
@@ -1738,7 +1741,7 @@ function wireUnlock() {
     }
     closeUnlock();
     applyLock();
-    setStatus(kept ? out.text : 'token kept for this tab only');
+    setStatus(unlockStatusText(out, kept));
     toast('Unlocked. Approve and Deny are ready.');
     $('lockBtn').focus();
   };

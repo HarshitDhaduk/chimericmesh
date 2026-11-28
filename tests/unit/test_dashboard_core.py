@@ -272,7 +272,7 @@ def test_unlock_form_input():
     submit = ds.strip_comments(ds.section("INIT") + ds.section("VIEWS"))
     assert "$('tokenInput').value = ''" in submit
     assert "tokenShapeOk(" in submit and "saveToken(" in submit
-    assert "'Unlocked'" in fns["applyLock"]
+    assert "headerLockText(" in fns["applyLock"]  # F2: the word itself lives in the pure headerLockText
 
 
 def test_auth_failure_handling():

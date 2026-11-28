@@ -134,3 +134,25 @@ def test_app_terminal_approve_with_the_header_from_app_state():
         assert r.status_code == 200 and prop.status == "approved"
     finally:
         app.state.store.close()
+
+
+# ---- F2 (demo-mode R1.2): "Unlocked" appears once in the header --------------------------------------
+def test_f2_header_lock_text_is_the_only_place_that_says_unlocked():
+    from test_dashboard_ux import run_pure
+    assert run_pure("[headerLockText(true, {locked:false}), headerLockText(false, {locked:true}), headerLockText(false, {locked:false}),"
+                    " headerLockText(true, null), headerLockText(false, null)]") == ["Unlocked", "Locked: view only", "", "Unlocked", ""]
+def test_f2_unlock_status_is_empty_on_success_and_keeps_the_other_texts():
+    from test_dashboard_ux import run_pure
+    r = run_pure("[unlockStatusText({ok:true,text:'Unlocked'}, true), unlockStatusText({ok:true,text:'Unlocked'}, false),"
+                 " unlockStatusText({ok:false,text:'nope'}, true), unlockStatusText(null, true)]")
+    assert r == ["", "token kept for this tab only", "nope", ""]
+def test_f2_after_a_successful_unlock_the_header_says_unlocked_once():
+    from test_dashboard_ux import run_pure
+    out = run_pure("(function(){ const o = unlockOutcome(200); return [headerLockText(true, {locked:false}), unlockStatusText(o, true)]; })()")
+    header = " ".join(out)
+    assert header.count("Unlocked") == 1
+def test_f2_page_wiring_uses_the_two_functions():
+    js = script()
+    m = re.search(r"function applyLock\(\) \{(.*?)\n\}", js, re.S)
+    assert m and "headerLockText(has, ls)" in m.group(1) and "'Unlocked'" not in m.group(1)
+    assert "setStatus(unlockStatusText(out, kept))" in js and "setStatus(kept ? out.text" not in js
