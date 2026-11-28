@@ -95,14 +95,14 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - [x] 12.3 Demo scan engine (S)
     - Tests first in `tests/unit/test_demo_engine.py`: engine signature matches `run_scan_sync`; with the OS runner patched to raise, a scan returns three suggestions from a fake sample supervisor list; no OS tool, file or network call (patched to fail); scan JSON has `demo: true`. Create `demo/engine.py`.
     - _Requirements: 5.5_
-- [ ] 13. Demo supervisor, launcher, environment, ports (L)
-  - [ ] 13.1 Environment, ports, config (S)
+- [x] 13. Demo supervisor, launcher, environment, ports (L)
+  - [x] 13.1 Environment, ports, config (S)
     - Tests first: `tests/unit/test_demo_env.py` with hostile parent environments (`CHIMERICMESH_DB`, `_WEBHOOK_URL`, `_TOKEN_FILE`, `_OPERATORS`, `PYTHONPATH`, `HOME`) and `tests/pbt/test_demo_env_properties.py` **Property 4**; `tests/unit/test_demo_ports.py` (five distinct loopback ports, `NoFreePorts` after 20 failures with a fake binder). Create `demo/{env,ports,config}.py` with `validate_return_url` and **Property 5** test.
     - _Requirements: 4.2, 4.5, 4.10_
-  - [ ] 13.2 Launcher with the one process-creation point (M)
+  - [x] 13.2 Launcher with the one process-creation point (M)
     - Tests first: `tests/unit/test_demo_launcher.py` (argument lists start with `sys.executable`, `-m`, one of two module names; `app_id` outside `SAMPLE_APP_IDS` raises; creation flags per platform with `os.name` patched; `shell` never set) and **Property 6**. Edit `tests/unit/test_no_process_spawn.py` `ALLOWED_FILES` (add `demo/launcher.py`) in this task, and the dependency rows. Create `demo/launcher.py` (`Spawner` protocol, `PopenSpawner`, `FakeSpawner` lives in tests).
     - _Requirements: 4.3, 4.4_
-  - [ ] 13.3 Supervisor state machine (M)
+  - [x] 13.3 Supervisor state machine (M)
     - Tests first: `tests/unit/test_demo_supervisor.py` with `FakeSpawner`, fake clock and fake readiness (start, double start returns running status, 429 within 2 s, failed readiness kills and cleans, stop order: close stdin, wait, terminate, kill, remove home only with marker and inside temp, no expiry timer (a fake clock moved by 24 h leaves a running demo running), `aclose` stops a running demo, stale `chimericmesh-demo-*` cleanup older than 1 hour with marker only). Create `demo/supervisor.py`.
     - _Requirements: 4.1, 4.7, 4.8, 4.9_
 - [ ] 14. Demo hub, routes, agent, foreground command (L)
