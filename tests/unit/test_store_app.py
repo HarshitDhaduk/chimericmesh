@@ -289,6 +289,7 @@ def test_main_exits_2_on_a_store_open_error(tmp_path, monkeypatch, capsys):
     path = tmp_path / "bad.db"
     path.write_bytes(b"not a database" * 20)
     monkeypatch.setenv("CHIMERICMESH_DB", str(path))
+    monkeypatch.setattr("sys.argv", ["chimericmesh"])   # main() reads sys.argv; pytest's own arguments are not commands
     with pytest.raises(SystemExit) as info:
         main.main()
     assert info.value.code == 2
