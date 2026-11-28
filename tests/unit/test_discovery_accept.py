@@ -327,3 +327,92 @@ def test_a_subscriber_failure_on_the_second_source_rolls_everything_back_and_a_r
     state["fail"] = False
     svc, sources = env.accept(env.body(env.logs("a.log", "b.log")))
     assert svc.id == "svc" and len(sources) == 2
+
+
+# ---- demo-mode task 12.2: accepting a network_only suggestion without paths (R5.6) --------------------------
+
+def net_sugg(sid="sg1", app_id="demo-orders-api", protocols=("syslog-udp",), app_names=("orders-api",)):
+    return Suggestion(sid, app_id, "Orders API (demo)", "syslog", "high", Evidence("demo-orders-api", 7, 1, ()), (),
+                      "f" * 16, network_only=True, protocols=protocols, app_names=app_names)
+
+
+def test_suggestion_defaults_and_to_dict_carry_the_network_fields():
+    plain = sugg()
+    assert (plain.network_only, plain.protocols, plain.app_names) == (False, (), ())
+    d = net_sugg().to_dict(state="new", service_id=None)
+    assert d["network_only"] is True and d["protocols"] == ["syslog-udp"] and d["app_names"] == ["orders-api"]
+    assert d["candidate_log_paths"] == []
+    assert "network_only" not in plain.to_dict(state="new", service_id=None)
+
+
+def test_network_only_accept_with_no_paths_creates_a_service_without_sources(tmp_path):
+    e = Env(tmp_path, [net_sugg()])
+    try:
+        svc, sources = e.accept(AcceptBody(id="orders", name="Orders", log_paths=()))
+        assert sources == [] and svc.app_names == ("orders-api",) and svc.protocols == ("syslog-udp",)
+        assert e.reg.get("orders") is not None and e.reg.log_sources() == []
+        rows = e.audit()
+        assert [r["action"] for r in rows if r["action"].startswith("service_")] == ["service_created"]
+        assert not [r for r in rows if r["action"] == "log_source_added"]
+        done = [r for r in rows if r["action"] == "discovery_accepted"]
+        assert len(done) == 1 and done[0]["service_id"] == "orders" and "paths=0" in done[0]["detail"]
+    finally:
+        e.close()
+
+
+@pytest.mark.parametrize("protocols,names", [(("telnet",), ("telnet",)), (("irc",), ("#ops",))])
+def test_network_only_accept_takes_protocols_and_names_from_the_entry(tmp_path, protocols, names):
+    e = Env(tmp_path, [net_sugg(protocols=protocols, app_names=names)])
+    try:
+        svc, _ = e.accept(AcceptBody(id="x", name="X", log_paths=()))
+        assert svc.protocols == protocols and svc.app_names == names
+    finally:
+        e.close()
+
+
+def test_network_only_accept_tags_the_events_of_that_app(tmp_path):
+    from chimericmesh.events import Event
+    e = Env(tmp_path, [net_sugg()])
+    try:
+        svc, _ = e.accept(AcceptBody(id="orders", name="Orders", log_paths=()))
+        tagged = e.reg.tag(Event(source="syslog", host="h", app="orders-api", severity=3, message="m"))
+        assert tagged.service_id == svc.id
+    finally:
+        e.close()
+
+
+def test_network_only_accept_still_honours_a_typed_app_names_list(tmp_path):
+    e = Env(tmp_path, [net_sugg()])
+    try:
+        svc, _ = e.accept(AcceptBody(id="x", name="X", log_paths=(), app_names=("one",)))
+        assert svc.app_names == ("one",) and svc.protocols == ("syslog-udp",)
+    finally:
+        e.close()
+
+
+def test_network_only_accept_refuses_paths(tmp_path):
+    e = Env(tmp_path, [net_sugg()])
+    try:
+        before = e.snapshot()
+        with pytest.raises(ValidationFailed) as err:
+            e.accept(e.body(e.logs("a.log")))
+        assert err.value.field == "log_paths" and e.snapshot() == before
+    finally:
+        e.close()
+
+
+def test_a_normal_suggestion_still_needs_one_to_twenty_paths(env):
+    with pytest.raises(ValidationFailed) as err:
+        env.accept(AcceptBody(id="svc", name="Svc", log_paths=()))
+    assert err.value.field == "log_paths" and "select 1 to 20 log paths" in err.value.reason
+    assert env.reg.list() == []
+
+
+def test_a_second_accept_of_a_network_only_suggestion_is_refused(tmp_path):
+    e = Env(tmp_path, [net_sugg()])
+    try:
+        e.accept(AcceptBody(id="x", name="X", log_paths=()))
+        with pytest.raises(AlreadyAccepted):
+            e.accept(AcceptBody(id="y", name="Y", log_paths=()))
+    finally:
+        e.close()

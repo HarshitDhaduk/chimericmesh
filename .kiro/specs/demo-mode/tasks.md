@@ -84,15 +84,15 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Create `demo/__init__.py`, `demo/scenario.py`, `demo/apps/{__init__,__main__,common,orders_api,spooler,mail_bridge}.py`. Host is the real computer name (U5). Add the dependency rows for group `demo-apps`.
   - Files: about 8 new source files, 3 test files (no existing file changes except `test_dependency_direction.py` rows).
   - _Requirements: 5.1, 5.2, 5.3_
-- [ ] 12. Demo catalog, discovery deltas, demo scan engine (M)
-  - [ ] 12.1 Network-only catalog entries (S)
+- [x] 12. Demo catalog, discovery deltas, demo scan engine (M)
+  - [x] 12.1 Network-only catalog entries (S)
     - Tests first in `tests/unit/test_discovery_catalog.py` (new cases): `network_only` entry with empty OS lists is valid only with `app_names` and `protocols` (names the failing field otherwise); a non-network entry with empty lists stays invalid; the real catalog has no `network_only` entry; `load_catalog(known_formats, resource=...)` accepts only two fixed names. Create `catalog/demo_apps.json`; extend `discovery/catalog.py`.
     - _Requirements: 5.4_
-  - [ ] 12.2 Accept without paths (S)
+  - [x] 12.2 Accept without paths (S)
     - Tests first in `tests/unit/test_discovery_accept.py` (new cases): a `network_only` suggestion accepts with `log_paths: []`, creates a service with `app_names`, `protocols: ["syslog-udp"]` and no sources, and audits it; the same body for a normal suggestion gives 422 "select 1 to 20 log paths"; the suggestion model carries `network_only`, `protocols`, `app_names`.
     - Files: `discovery/accept.py`, `discovery/match.py`, `discovery/models.py`, `discovery/routes.py`.
     - _Requirements: 5.6_
-  - [ ] 12.3 Demo scan engine (S)
+  - [x] 12.3 Demo scan engine (S)
     - Tests first in `tests/unit/test_demo_engine.py`: engine signature matches `run_scan_sync`; with the OS runner patched to raise, a scan returns three suggestions from a fake sample supervisor list; no OS tool, file or network call (patched to fail); scan JSON has `demo: true`. Create `demo/engine.py`.
     - _Requirements: 5.5_
 - [ ] 13. Demo supervisor, launcher, environment, ports (L)

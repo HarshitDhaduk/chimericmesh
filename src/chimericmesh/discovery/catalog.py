@@ -21,7 +21,10 @@ OS_KEYS = ("linux", "windows", "macos")
 KINDS = frozenset({"access", "error", "mail", "ftp", "other"})
 _APP_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _LABEL = re.compile(r"[a-z0-9 -]{1,20}")
-_APP_KEYS = {"app_id", "name", "process_names", "ports", "protocol_label", "justification", "log_paths"}
+_APP_KEYS = {"app_id", "name", "process_names", "ports", "protocol_label", "justification", "log_paths",
+             "protocols", "app_names", "network_only"}
+RESOURCES = ("legacy_apps.json", "demo_apps.json")      # the only two packaged catalogs; never user input
+NETWORK_PROTOCOLS = ("syslog-udp", "syslog-tcp", "telnet", "irc")
 _RULE_KEYS = {"path", "format", "kind"}
 _WIN_DRIVE = re.compile(r"[A-Za-z]:[\\/]")
 _WIN_PLACEHOLDER = re.compile(r"%([^%\\/]{1,40})%[\\/]")
@@ -44,6 +47,9 @@ class CatalogEntry:
     protocol_label: str
     justification: str | None
     log_paths: Mapping[str, tuple[PathRule, ...]]
+    network_only: bool = False                  # demo apps: events arrive over the network, no log file
+    protocols: tuple[str, ...] = ()
+    app_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +173,22 @@ def _check_rules(rules: object, os_name: str, where: str, known_formats: frozens
     return bool(rules)
 
 
+def _check_network(app: dict, where: str, errs: list[str]) -> None:
+    """``network_only``, ``protocols`` and ``app_names`` (demo catalog). A network-only entry needs the other two."""
+    flag = app.get("network_only", False)
+    if not isinstance(flag, bool):
+        errs.append(f"{where}.network_only: must be true or false")
+        return
+    if flag or "protocols" in app:
+        protocols = app.get("protocols")
+        if (not isinstance(protocols, list) or not 1 <= len(protocols) <= len(NETWORK_PROTOCOLS)
+                or any(not isinstance(p, str) or p not in NETWORK_PROTOCOLS for p in protocols)):
+            errs.append(f"{where}.protocols: must be a list of 1 or more of {', '.join(NETWORK_PROTOCOLS)}")
+    if flag or "app_names" in app:
+        names = app.get("app_names")
+        if (not isinstance(names, list) or not 1 <= len(names) <= 20
+                or any(not isinstance(n, str) or not 1 <= len(n) <= 64 or CONTROL.search(n) for n in names)):
+            errs.append(f"{where}.app_names: must be a list of 1 to 20 names of 1 to 64 characters")
 def _check_app(app: object, i: int, known_formats: frozenset[str], seen: set[str], errs: list[str]) -> None:
     where = f"apps[{i}]"
     if not isinstance(app, dict):
@@ -219,8 +241,9 @@ def _check_app(app: object, i: int, known_formats: frozenset[str], seen: set[str
             errs.append(f"{where}.log_paths.{os_name}: is required")
             continue
         any_rules |= _check_rules(paths[os_name], os_name, f"{where}.log_paths.{os_name}", known_formats, errs)
-    if not any_rules:
+    if not any_rules and app.get("network_only") is not True:
         errs.append(f"{where}.log_paths: at least one OS needs a rule")
+    _check_network(app, where, errs)
 
 
 def validate_catalog(data: object, known_formats: frozenset[str]) -> list[str]:
@@ -256,19 +279,27 @@ def _build(data: dict) -> Catalog:
         entries.append(CatalogEntry(
             app_id=app["app_id"], name=app["name"], process_names=tuple(app["process_names"]),
             ports=tuple(app["ports"]), protocol_label=app["protocol_label"],
-            justification=app.get("justification"), log_paths=paths))
+            justification=app.get("justification"), log_paths=paths,
+            network_only=app.get("network_only", False) is True,
+            protocols=tuple(app.get("protocols", ())), app_names=tuple(app.get("app_names", ()))))
     return Catalog(tuple(entries), 1)
 
 
-def _read_packaged() -> str:
+def _read_packaged(resource: str) -> str:
     from importlib import resources
-    return resources.files("chimericmesh").joinpath("catalog", "legacy_apps.json").read_text("utf-8")
+    return resources.files("chimericmesh").joinpath("catalog", resource).read_text("utf-8")
 
 
-def load_catalog(known_formats: frozenset[str], *, text: str | None = None) -> CatalogLoad:
-    """Never raises. ``reason`` is ``""`` when loaded; an error is logged once otherwise (R3.5)."""
+def load_catalog(known_formats: frozenset[str], *, text: str | None = None,
+                 resource: str = "legacy_apps.json") -> CatalogLoad:
+    """Never raises. ``reason`` is ``""`` when loaded; an error is logged once otherwise (R3.5).
+    ``resource`` is one of two fixed names, never a path (a call site passes a constant)."""
     try:
-        raw = _read_packaged() if text is None else text
+        if text is None and resource not in RESOURCES:
+            reason = "unknown catalog resource"
+            log.error("discovery is disabled: %s", reason)
+            return CatalogLoad(None, reason)
+        raw = _read_packaged(resource) if text is None else text
         data = json.loads(raw)
         errs = validate_catalog(data, known_formats)
         if errs:

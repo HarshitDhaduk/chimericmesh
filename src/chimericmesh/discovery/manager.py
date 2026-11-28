@@ -160,6 +160,7 @@ class ScanManager:
             scan.suggestions = outcome.suggestions
             scan.processes_seen = outcome.processes_seen
             scan.listeners_seen = outcome.listeners_seen
+            scan.demo = outcome.demo
         finally:
             self._cancels.pop(scan.id, None)
         await self._audit(scan, actor)

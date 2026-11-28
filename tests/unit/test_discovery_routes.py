@@ -293,3 +293,20 @@ def test_f4_the_scan_result_carries_the_counts_and_nothing_about_raw_data(tmp_pa
                              "suggestions", "processes_seen", "listeners_seen"}
     finally:
         env.close()
+
+
+# ---- demo-mode task 12.2: the HTTP face of "no paths" and the scan flags ------------------------------------
+
+def test_accept_without_paths_on_a_normal_suggestion_is_422(env):
+    scan = env.scan_and_wait()
+    r = env.call("POST", f"/api/discovery/suggestions/{scan['suggestions'][0]['suggestion_id']}/accept",
+                 json=env.accept_body(log_paths=[]))
+    assert r.status_code == 422 and "select 1 to 20 log paths" in r.json()["detail"] and r.json()["field"] == "log_paths"
+    assert env.registry.list() == []
+
+
+def test_a_real_scan_keeps_its_exact_keys_no_demo_and_no_network_fields(env):
+    scan = env.scan_and_wait()
+    assert "demo" not in scan
+    sug = scan["suggestions"][0]
+    assert not {"network_only", "protocols", "app_names"} & set(sug)

@@ -21,6 +21,7 @@ from .text import path_key
 
 if TYPE_CHECKING:
     from .manager import ScanManager
+    from .models import Suggestion
 
 log = logging.getLogger("chimericmesh.discovery")
 MAX_PATHS = LIMITS.sources_per_service
@@ -57,6 +58,19 @@ class Acceptor:
         self._manager, self._sink, self._registry = manager, sink, registry
         self._store, self._known_formats = store, known_formats
 
+    def _validate_network(self, body: AcceptBody, sug: Suggestion) -> tuple[ServiceFields, list[LogSourceFields]]:
+        """A network-only app (a demo sample): no log paths, ``app_names`` and ``protocols`` from the catalog entry."""
+        if body.log_paths:
+            raise ValidationFailed("log_paths", "this app sends events over the network and has no log files")
+        raw: dict[str, object] = {"id": body.id, "name": body.name, "protocols": list(sug.protocols),
+                                  "app_names": list(body.app_names if body.app_names is not None else sug.app_names)}
+        if body.code_folder is not None:
+            raw["code_folder"] = body.code_folder
+        fields = validate_service_fields(raw, for_create=True)
+        assert isinstance(fields, ServiceFields)
+        if len(self._registry.list()) >= LIMITS.services:
+            raise ValidationFailed("id", "too many services")
+        return fields, []
     def _validate(self, body: AcceptBody, process: str | None) -> tuple[ServiceFields, list[LogSourceFields]]:
         """Validate everything and create nothing (R5.5)."""
         if not isinstance(body.log_paths, (tuple, list)) or not 1 <= len(body.log_paths) <= MAX_PATHS:
@@ -101,7 +115,10 @@ class Acceptor:
             raise AlreadyAccepted(suggestion_id)
         scan.accepting.add(suggestion_id)
         try:
-            fields, sources = self._validate(body, sug.evidence.process)
+            if sug.network_only:
+                fields, sources = self._validate_network(body, sug)
+            else:
+                fields, sources = self._validate(body, sug.evidence.process)
             service, created = await self._sink.create_with_sources(fields, sources, actor="discovery")
             scan.accepted[suggestion_id] = service.id
         finally:
