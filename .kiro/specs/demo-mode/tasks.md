@@ -105,20 +105,20 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - [x] 13.3 Supervisor state machine (M)
     - Tests first: `tests/unit/test_demo_supervisor.py` with `FakeSpawner`, fake clock and fake readiness (start, double start returns running status, 429 within 2 s, failed readiness kills and cleans, stop order: close stdin, wait, terminate, kill, remove home only with marker and inside temp, no expiry timer (a fake clock moved by 24 h leaves a running demo running), `aclose` stops a running demo, stale `chimericmesh-demo-*` cleanup older than 1 hour with marker only). Create `demo/supervisor.py`.
     - _Requirements: 4.1, 4.7, 4.8, 4.9_
-- [ ] 14. Demo hub, routes, agent, foreground command (L)
-  - [ ] 14.1 `create_app(demo=...)` and the child entry (M)
+- [x] 14. Demo hub, routes, agent, foreground command (L)
+  - [x] 14.1 `create_app(demo=...)` and the child entry (M)
     - Tests first: `tests/unit/test_demo_hub.py` (normal `create_app()` route table and `ui-config` identical to baseline; with `demo`, `ui-config` has `demo: true` and `return_url`; the demo app loads the demo catalog and engine; `run_child` refuses to start without `CHIMERICMESH_DEMO=1`, the marker file or `:memory:`; `watch_stdin` calls its callback on end-of-file, tested with a pipe). Create `demo/{watch,hub}.py`; edit `api.py` (one keyword, four small branches).
     - _Requirements: 4.2, 4.8, 4.10, 5.4_
-  - [ ] 14.2 Demo routes on both hubs (M)
+  - [x] 14.2 Demo routes on both hubs (M)
     - Tests first: `tests/unit/test_demo_routes.py` (start without the intent header gives 400 and starts nothing; with it, a fake supervisor is called; status shapes; stop; exit on the demo hub; no CORS headers on any response; Host check still applies; route owners). Create `demo/routes.py`; wire the supervisor into the real hub's lifespan shutdown sequence in `api.py`.
     - _Requirements: 4.6, 4.7, 4.10_
-  - [ ] 14.3 Demo agent and sample supervisor in the lifespan (S)
+  - [x] 14.3 Demo agent and sample supervisor in the lifespan (S)
     - Tests first: `tests/unit/test_demo_agent.py` (creates one proposal with decider `demo-agent` after the first open incident, never completes it, stops with the lifespan; absent when `demo` is None) and sample supervisor start and stop with `FakeSpawner`. Create `demo/agent.py`.
     - _Requirements: 5.7, 7.3_
-  - [ ] 14.4 `chimericmesh demo` in the foreground (S)
+  - [x] 14.4 `chimericmesh demo` in the foreground (S)
     - Tests first: dispatch calls `run_foreground`; it uses a fresh temp home and no stdin watch; Ctrl+C path stops samples (fake). Replace the stubs from task 6.
     - _Requirements: 4.12, 2.2_
-- [ ] 15. Isolation and cleanup proof with real processes (M)
+- [x] 15. Isolation and cleanup proof with real processes (M)
   - `tests/unit/test_demo_isolation.py` (marker `slow`, skipped with `CHIMERICMESH_SKIP_BENCH=1`): with `HOME`, `USERPROFILE` and `CHIMERICMESH_HOME` set to a canary directory (and a canary database file), run a complete demo using the real `PopenSpawner` on free ports: `ui-config` says `demo: true`; a demo scan returns three suggestions; accept them; each service page shows events and an incident within 30 seconds; a local webhook listener set as `CHIMERICMESH_WEBHOOK_URL` in the parent receives nothing; stop; assert the canary directory and database are byte-identical, no `chimericmesh-demo-*` directory remains and no child process remains (psutil-free check: the pids from the supervisor no longer exist).
   - Crash proof (same file): start the demo, then kill the supervising test process's stand-in parent (a helper script that starts the supervisor and is killed with `taskkill /F` on Windows or `SIGKILL` on POSIX); assert the demo hub and the three samples are gone within 5 seconds. Both branches run on their own platform; the other is skipped with a reason.
   - Manual: repeat with the real hub (`python -m chimericmesh` on free ports in a temp home, never the user's hub): stop button, Ctrl+C, `taskkill /F`, close the browser tab. Record results in `.agents/tasks/demo-mode-impl/cleanup-matrix.md`.
