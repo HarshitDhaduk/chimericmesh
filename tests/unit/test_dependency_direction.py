@@ -33,6 +33,9 @@ FILE_GROUPS: dict[str, str] = {
     "connectors/": "connectors",
     "discovery/": "discovery",
     "mute/": "mute",
+    "demo/scenario.py": "demo-scenario",
+    "demo/apps/": "demo-apps",
+    "demo/": "demo",
     "approvals/": "auto-approval",
     "agent/": "agent-loop",
     "web/__init__.py": "dashboard",
@@ -51,7 +54,7 @@ FILE_GROUPS: dict[str, str] = {
 }
 
 ALL_GROUPS = [
-    "core", "store", "services", "connectors", "discovery", "mute",
+    "core", "store", "services", "connectors", "discovery", "mute", "demo-scenario", "demo-apps", "demo",
     "auto-approval", "agent-loop", "dashboard", "wiring",
 ]
 
@@ -63,6 +66,9 @@ MAY_IMPORT: dict[str, set[str]] = {
     "connectors": {"core", "store", "services", "connectors"},
     "discovery": {"core", "store", "services", "discovery"},
     "mute": {"core", "store", "services", "mute"},
+    "demo-scenario": {"demo-scenario"},
+    "demo-apps": {"demo-apps", "demo-scenario"},
+    "demo": {"core", "store", "services", "discovery", "mute", "demo", "demo-scenario"},
     "auto-approval": {"core", "store", "services", "auto-approval"},
     "agent-loop": {"core", "store", "services", "auto-approval", "agent-loop"},
     "dashboard": {"core", "dashboard"},

@@ -47,6 +47,9 @@ def test_wheel_contains_the_dashboard_catalog_and_entry_point(wheel):
         assert "chimericmesh/web/index.html" in names
         assert "chimericmesh/catalog/legacy_apps.json" in names
         assert "chimericmesh/__main__.py" in names
+        for app in ("__init__", "__main__", "common", "orders_api", "spooler", "mail_bridge"):
+            assert f"chimericmesh/demo/apps/{app}.py" in names
+        assert "chimericmesh/demo/scenario.py" in names
         entry = next(n for n in names if n.endswith(".dist-info/entry_points.txt"))
         text = z.read(entry).decode()
         assert "[console_scripts]" in text and "chimericmesh = chimericmesh.__main__:main" in text

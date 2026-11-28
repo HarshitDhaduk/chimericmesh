@@ -79,7 +79,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Implement the button in the service card, the service page header and the Unassigned card; the "Muted" pill; refresh from `/api/services`. Manual: keyboard, screen reader label "Mute orders-api, button, not pressed", 390 px.
   - Files: `web/index.html`, `tests/unit/test_dashboard_mute.py`.
   - _Requirements: 3.9_
-- [ ] 11. Sample apps and scenarios (M, parallel with 8 to 10)
+- [x] 11. Sample apps and scenarios (M, parallel with 8 to 10)
   - Tests first: `tests/unit/test_demo_scenario.py` (deterministic by tick; quiet start then failure; each app's text is classified by `diagnostics` into its expected category and opens an incident when fed to a hub through the real parser: use `parse_syslog`, `telnet_to_event`, `irc_to_event` and `Hub.ingest`; at most 5 lines per second), `tests/pbt/test_demo_scenario_properties.py` **Property 3**, `tests/unit/test_demo_apps_static.py` (AST: `demo/apps/*` import only stdlib and `chimericmesh.demo.scenario`; no `subprocess`; no `socket` use outside `common.py`). Real-socket test on loopback: start each app function against a local UDP, TCP or IRC fake for 2 seconds, assert it sends, strips CR/LF/NUL, and exits on stdin end-of-file.
   - Create `demo/__init__.py`, `demo/scenario.py`, `demo/apps/{__init__,__main__,common,orders_api,spooler,mail_bridge}.py`. Host is the real computer name (U5). Add the dependency rows for group `demo-apps`.
   - Files: about 8 new source files, 3 test files (no existing file changes except `test_dependency_direction.py` rows).
