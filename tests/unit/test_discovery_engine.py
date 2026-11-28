@@ -225,3 +225,28 @@ def test_o16_a_tree_with_source_files_never_yields_a_code_folder(tmp_path):
     paths = [c["path"] for s in payload["suggestions"] for c in s["candidate_log_paths"]]
     assert paths and all(p.endswith(".log") for p in paths)
     assert not any(p.endswith((".py", ".json", "HEAD")) for p in paths)
+
+def test_f4_the_outcome_counts_processes_and_listeners_as_integers_and_names_nothing(tmp_path):
+    outcome = scan(tmp_path)
+    assert isinstance(outcome.processes_seen, int) and isinstance(outcome.listeners_seen, int)
+    assert outcome.listeners_seen == 3                       # ports 80, 21 and 9999 in the fake snapshot
+    assert outcome.processes_seen >= 3
+    from chimericmesh.discovery.models import Scan
+    payload = Scan("sc1", "done", 1.0, 2.0, outcome.limited, HOST, outcome.reason, outcome.failed_tools,
+                   outcome.suggestions, processes_seen=outcome.processes_seen,
+                   listeners_seen=outcome.listeners_seen).to_dict()
+    assert payload["processes_seen"] == outcome.processes_seen and payload["listeners_seen"] == 3
+    text = json.dumps(payload)
+    assert "secretapp" not in text and "othercanary" not in text and "systemd" not in text   # R2.7: no raw data
+def test_f4_a_scan_with_nothing_matching_still_reports_how_much_it_looked_at(tmp_path):
+    only_unknown = {812: "zzz1", 950: "secretapp"}
+    results = {"ss": RunResult(True, 'tcp LISTEN 0 1 0.0.0.0:9999 0.0.0.0:* users:(("secretapp",pid=950,fd=3))\n', "")}
+    if HOST == "windows":
+        results = {"tasklist": RunResult(True, "".join(f'"{n}.exe","{p}","Console","1","1 K"\n' for p, n in only_unknown.items()), ""),
+                   "netstat": RunResult(True, "  TCP    0.0.0.0:9999   0.0.0.0:0   LISTENING   950\n", "")}
+    outcome = scan(tmp_path, runner=FakeRunner(results), procfs=FakeProc(only_unknown))
+    assert outcome.state == "done" and outcome.suggestions == ()
+    assert outcome.processes_seen == 2 and outcome.listeners_seen == 1
+def test_f4_a_failed_scan_has_zero_counts(tmp_path):
+    outcome = scan(tmp_path, runner=FakeRunner({}), procfs=FakeProc({}))
+    assert outcome.state == "failed" and outcome.processes_seen == 0 and outcome.listeners_seen == 0

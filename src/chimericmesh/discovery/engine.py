@@ -36,4 +36,5 @@ def run_scan_sync(inputs: ScanInputs, runner: CommandRunner, procfs: ProcFs, fs:
     if result.reason:
         reasons.append(result.reason)
     limited = snapshot.limited or result.limited
-    return ScanOutcome("done", limited, "; ".join(reasons), snapshot.failed_tools, result.suggestions)
+    return ScanOutcome("done", limited, "; ".join(reasons), snapshot.failed_tools, result.suggestions,
+                       processes_seen=len(snapshot.procs), listeners_seen=len(snapshot.listeners))

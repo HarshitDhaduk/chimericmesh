@@ -121,6 +121,8 @@ class Scan:
     reason: str
     failed_tools: tuple[str, ...] = ()
     suggestions: tuple[Suggestion, ...] = ()
+    processes_seen: int = 0     # how much the scan looked at: counts only, never names (R2.7)
+    listeners_seen: int = 0
     accepted: dict[str, str] = field(default_factory=dict)
     accepting: set[str] = field(default_factory=set)
 
@@ -129,6 +131,7 @@ class Scan:
             "id": self.id, "state": self.state, "started_at": self.started_at,
             "finished_at": self.finished_at, "limited": self.limited, "os": self.os,
             "reason": self.reason, "failed_tools": list(self.failed_tools),
+            "processes_seen": self.processes_seen, "listeners_seen": self.listeners_seen,
             "suggestions": [
                 s.to_dict(state="accepted" if s.suggestion_id in self.accepted else "new",
                           service_id=self.accepted.get(s.suggestion_id))
@@ -155,3 +158,5 @@ class ScanOutcome:
     reason: str
     failed_tools: tuple[str, ...]
     suggestions: tuple[Suggestion, ...]
+    processes_seen: int = 0
+    listeners_seen: int = 0

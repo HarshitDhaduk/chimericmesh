@@ -31,7 +31,7 @@ LOAD = load_catalog(FORMATS, text=APP)
 
 
 class Env:
-    def __init__(self, tmp_path, *, load=LOAD, enforce=True, hold=None):
+    def __init__(self, tmp_path, *, load=LOAD, enforce=True, hold=None, seen=(0, 0)):
         self.tmp = tmp_path
         self.loop = asyncio.new_event_loop()          # one loop: a scan task must survive between requests
         self.logfile = tmp_path / "a.log"
@@ -51,7 +51,8 @@ class Env:
                 hold.wait(5)
             cand = CandidatePath(str(env.logfile), "plain", "access", True, True, 1, None)
             return ScanOutcome("done", False, "", (), (Suggestion(
-                next_id(), "nginx", "nginx", "http", "high", Evidence("nginx", 1, 1, (80,)), (cand,), "a" * 16),))
+                next_id(), "nginx", "nginx", "http", "high", Evidence("nginx", 1, 1, (80,)), (cand,), "a" * 16),),
+                               processes_seen=seen[0], listeners_seen=seen[1])
 
         self.manager = ScanManager(load=load, engine=engine, runner=None, procfs=None, fs=None, store=self.store,
                                    registry=self.registry, known_formats=FORMATS, now=time.time, os_name="linux",
@@ -276,3 +277,19 @@ def test_with_enforcement_off_the_routes_work_without_a_token(tmp_path):
         assert e.call("POST", "/api/discovery/scan", authed=False).status_code == 202
     finally:
         e.close()
+
+def test_f4_the_scan_result_carries_the_counts_and_nothing_about_raw_data(tmp_path):
+    env = Env(tmp_path, seen=(212, 17))
+    try:
+        assert env.call("POST", "/api/discovery/scan").status_code == 202
+        for _ in range(300):
+            body = env.call("GET", "/api/discovery/scans/sc1").json()
+            if body["state"] != "running":
+                break
+            time.sleep(0.01)
+        assert body["processes_seen"] == 212 and body["listeners_seen"] == 17
+        assert isinstance(body["processes_seen"], int) and isinstance(body["listeners_seen"], int)
+        assert set(body) == {"id", "state", "started_at", "finished_at", "limited", "os", "reason", "failed_tools",
+                             "suggestions", "processes_seen", "listeners_seen"}
+    finally:
+        env.close()
