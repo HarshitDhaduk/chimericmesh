@@ -1,7 +1,7 @@
 # Implementation Plan: demo-mode (V1.1)
 Requirements: [requirements.md](requirements.md). Design: [design.md](design.md). Property numbers are the numbered Correctness Properties in the design. Worktree: `E:\Projects\Kiroween-2026-demo`, branch `feat/demo-mode`. Never touch `E:\Projects\Kiroween-2026`, the user's hub (pid 20504, ports 8000, 5514, 6667, 2323) or the Kiro MCP servers. Do not push, do not create worktrees.
 Conventions for every task: write the tests first and watch them fail, then implement; run the new tests and `python -m pytest -q` (3363 passed on the baseline); no task edits an existing test except those in the design's "Baseline test edits" table, in the task named there. All tests use a temporary `CHIMERICMESH_HOME`, `:memory:` stores and free ports. Dashboard edits go through `src/chimericmesh/web/index.html` only, with `textContent`; the hook `.kiro/hooks/guard_innerhtml.py` stays on. New pure dashboard functions go in the PURE block and are tested from Python through node (see `tests/unit/test_dashboard_ux.py`), not by growing `SELFTEST_CASES` (cap 200 lines). One commit per task, message `feat(demo-mode): <task title>` (or `fix(...)`). Sizes are agent working time: S under 1 h, M 1 to 3 h, L 3 to 5 h.
-Cut line, if time runs out (in this order): task 14.4 (`chimericmesh demo`), tour steps 2 and 3 (task 17), scenario variety (one failing app instead of three, task 11). Never cut tasks 1, 8, 13, 15 (root cause, mute accounting, spawn safety, isolation and cleanup).
+Cut line, if time runs out (in this order): tour steps 2 and 3 (task 17), scenario variety (one failing app instead of three, task 11). Never cut tasks 1, 8, 13, 15 (root cause, mute accounting, spawn safety, isolation and cleanup).
 Rough total: about 28 working hours of agent time, so three days with review gaps. Order below is the build order; tasks marked (parallel) can run beside the previous one.
 - [ ] 1. F3: find why the `proxy` service page stays empty (L, first)
   - [ ] 1.1 Read-only look at the live hub (S)
@@ -15,7 +15,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
     - Append the result to the report. If nothing reproduces, say which hypotheses remain and what data from the live hub would decide.
     - _Requirements: 1.3, 1.4_
   - [ ] 1.3 Failing test, then the fix (M)
-    - Write the regression test in `tests/unit/test_services_tagging_e2e.py` first (real UDP listener on a free port, service created before and after the first events, asserts R1.3 a to d). It must fail on the cause found in 1.1 or 1.2. If the cause is "events before the service existed" (Open question 13) or "stale hub", write the test for the visible signal instead (hub version in `/api/ui-config` and the page footer) and ask the user about retroactive tagging.
+    - Write the regression test in `tests/unit/test_services_tagging_e2e.py` first (real UDP listener on a free port, service created before and after the first events, asserts R1.3 a to d). It must fail on the cause found in 1.1 or 1.2. If the cause is "events before the service existed" (D13: no retroactive tagging) or "stale hub", write the test for the visible signal instead (hub version in `/api/ui-config` and the page footer) plus a plain note on a service page that shows `never_seen` while the hub holds earlier events for its app names; do not re-tag history.
     - Implement the smallest fix; add the hub `version` to `/api/ui-config` (`__version__`) so the page and the report can show which code runs.
     - Verify: new test green, `python -m pytest -q` green, the report names mechanism, input and commit.
     - Files: `listeners.py` or `services/*` (per cause), `api.py` (version), `tests/unit/test_services_tagging_e2e.py`, the report.
@@ -53,7 +53,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 - [ ] 7. Packaging and install docs (M, parallel with 6 after its script entry exists)
   - Tests first: `tests/unit/test_packaging_meta.py` (version read dynamically from `chimericmesh.__version__` and equal in metadata; `classifiers`, `urls`, `keywords`, `license`, `requires-python` present; dependencies unchanged in meaning; package data lists `web/*.html` and `catalog/*.json`) and `tests/unit/test_packaging_wheel.py` (marker `slow`; builds the wheel with `pip wheel . --no-deps --no-build-isolation`; asserts files and entry point inside; skips with a reason when `setuptools` or `wheel` is missing). Add the marker note to `pyproject.toml`.
-  - Edit `pyproject.toml` (metadata; author per Open question 9, until answered use `maintainers = [{name = "ChimericMesh contributors"}]`, flagged in the report). Write `docs/publishing.md`; add README "Install" (pipx and uvx, git and PyPI, `chimericmesh mcp` Kiro block, `python -m` kept for contributors). Update README tests that pin Quick start text (named in the design table).
+  - Edit `pyproject.toml` (metadata; version `0.2.0` (D8), `authors = [{name = "Harshit Dhaduk", email = "dhadukharshit@gmail.com"}]` (D9), urls at `https://github.com/HarshitDhaduk/chimericmesh`). Write `docs/publishing.md`; add README "Install" (pipx and uvx, git and PyPI, `chimericmesh mcp` Kiro block, `python -m` kept for contributors). Update README tests that pin Quick start text (named in the design table).
   - Manual (needs `build` and `twine`, not run in CI): `python -m build`, `twine check dist/*`, clean venv install of the wheel, `chimericmesh --version`. The agent does not upload and stores no token.
   - Files: `pyproject.toml`, `README.md`, `docs/publishing.md`, two test files.
   - _Requirements: 2.5, 2.6, 2.7, 2.8, 2.9_
@@ -75,7 +75,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Files: `mute/routes.py`, `services/status.py`, `services/registry.py`, `api.py`, tests.
   - _Requirements: 3.6, 3.7, 3.8, 3.10_
 - [ ] 10. Mute toggle in the dashboard (M)
-  - Tests first (node, PURE block): `muteLabel(muted, locked)`, `droppedText(n)`, `mutePillText`. Static tests: button has `aria-pressed`; the Unassigned confirmation is inline (no `window.confirm`); "Unmute" has no `data-action` lock attribute; touch targets 44 px at 390 px.
+  - Tests first (node, PURE block): `muteLabel(muted, locked)`, `droppedText(n)`, `mutePillText`. `mutedIncidentTag(incident, mutedIds)` (D5): incident rows and the Overview list show a "muted" pill for incidents of a muted service. Static tests: button has `aria-pressed`; the Unassigned confirmation is inline (no `window.confirm`); "Unmute" has no `data-action` lock attribute; touch targets 44 px at 390 px.
   - Implement the button in the service card, the service page header and the Unassigned card; the "Muted" pill; refresh from `/api/services`. Manual: keyboard, screen reader label "Mute orders-api, button, not pressed", 390 px.
   - Files: `web/index.html`, `tests/unit/test_dashboard_mute.py`.
   - _Requirements: 3.9_
@@ -103,7 +103,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
     - Tests first: `tests/unit/test_demo_launcher.py` (argument lists start with `sys.executable`, `-m`, one of two module names; `app_id` outside `SAMPLE_APP_IDS` raises; creation flags per platform with `os.name` patched; `shell` never set) and **Property 6**. Edit `tests/unit/test_no_process_spawn.py` `ALLOWED_FILES` (add `demo/launcher.py`) in this task, and the dependency rows. Create `demo/launcher.py` (`Spawner` protocol, `PopenSpawner`, `FakeSpawner` lives in tests).
     - _Requirements: 4.3, 4.4_
   - [ ] 13.3 Supervisor state machine (M)
-    - Tests first: `tests/unit/test_demo_supervisor.py` with `FakeSpawner`, fake clock and fake readiness (start, double start returns running status, 429 within 2 s, failed readiness kills and cleans, stop order: close stdin, wait, terminate, kill, remove home only with marker and inside temp, expiry at 30 min, `aclose` stops a running demo, stale `chimericmesh-demo-*` cleanup older than 1 hour with marker only). Create `demo/supervisor.py`.
+    - Tests first: `tests/unit/test_demo_supervisor.py` with `FakeSpawner`, fake clock and fake readiness (start, double start returns running status, 429 within 2 s, failed readiness kills and cleans, stop order: close stdin, wait, terminate, kill, remove home only with marker and inside temp, no expiry timer (a fake clock moved by 24 h leaves a running demo running), `aclose` stops a running demo, stale `chimericmesh-demo-*` cleanup older than 1 hour with marker only). Create `demo/supervisor.py`.
     - _Requirements: 4.1, 4.7, 4.8, 4.9_
 - [ ] 14. Demo hub, routes, agent, foreground command (L)
   - [ ] 14.1 `create_app(demo=...)` and the child entry (M)
@@ -115,7 +115,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - [ ] 14.3 Demo agent and sample supervisor in the lifespan (S)
     - Tests first: `tests/unit/test_demo_agent.py` (creates one proposal with decider `demo-agent` after the first open incident, never completes it, stops with the lifespan; absent when `demo` is None) and sample supervisor start and stop with `FakeSpawner`. Create `demo/agent.py`.
     - _Requirements: 5.7, 7.3_
-  - [ ] 14.4 `chimericmesh demo` in the foreground (S, cut-line item)
+  - [ ] 14.4 `chimericmesh demo` in the foreground (S)
     - Tests first: dispatch calls `run_foreground`; it uses a fresh temp home and no stdin watch; Ctrl+C path stops samples (fake). Replace the stubs from task 6.
     - _Requirements: 4.12, 2.2_
 - [ ] 15. Isolation and cleanup proof with real processes (M)
@@ -125,11 +125,11 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - _Requirements: 4.1, 4.2, 4.8, 4.11, 5.7_
 - [ ] 16. Home view and the "Try the demo" flow (L)
   - [ ] 16.1 Routes, nav and the flow logic (M)
-    - Tests first (node): `parseRoute` cases for `''`, `#/`, `#/home`, `#/overview`, unknown, with the existing route rows edited in place (no net lines added to `SELFTEST_CASES`); `demoStartState` (idle, starting, ready, failed, timeout at 20 s); `goToDemo` and `validateReturnUrl` (loopback http only); nav test: Home first, every other view reachable in one click. Implement route, nav item, `STATE` fields, the start call with the intent header and the 500 ms polling.
+    - Tests first (node): `parseRoute` cases for `''`, `#/`, `#/home`, `#/overview`, unknown, with the existing route rows edited in place (no net lines added to `SELFTEST_CASES`); `demoStartState` (idle, starting, ready, failed, timeout at 20 s); `goToDemo` and `validateReturnUrl` (loopback http only); an empty hash always gives Home even after the user visited another view (no stored flag); nav test: Home first, every other view reachable in one click. Implement route, nav item, `STATE` fields, the start call with the intent header and the 500 ms polling.
     - Files: `web/index.html`, `tests/unit/test_dashboard_core.py` (the `#/` row), `tests/unit/test_dashboard_views.py`, `tests/unit/test_dashboard_home.py`.
     - _Requirements: 6.1, 6.3, 6.6_
   - [ ] 16.2 Home page design (L)
-    - Load `skill::design-taste-frontend` before starting. Constraints that override the skill where they conflict: one file, no external asset (inline SVG and CSS only), `textContent` only, existing dark tokens and skull mark, 390 px, reduced motion, a11y tests. Build the sections in the design (hero, diagram, live strip, install with copy buttons, footer with the version from `ui-config`). Copy lives in `HOME_COPY`.
+    - Load `skill::design-taste-frontend` before starting. Constraints that override the skill where they conflict: one file, no external asset (inline SVG and CSS only), `textContent` only, existing dark tokens and skull mark, 390 px, reduced motion, a11y tests. Build the sections in the design (hero with "Try the demo", "Connect my apps" and an "Open app" button to `#/overview`; Home on every visit, D1; diagram, live strip, install with copy buttons, footer with the version from `ui-config`). Copy lives in `HOME_COPY`.
     - Tests first: static content test (one `h1`, headings in order, "Try the demo" button, install commands equal the README's), a11y tests extended to the Home view (contrast, focus, targets), the guard-hook and static tests unchanged. Manual: screenshots at 1280, 768 and 390 px saved under `docs/screenshots/` with a note in the report; keyboard pass; reduced motion.
     - _Requirements: 6.2, 6.4, 6.5_
 - [ ] 17. Guided tour (L)
@@ -143,5 +143,5 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Files: `README.md`, `docs/demo-script.md`, `docs/kiro-usage.md`, one test.
   - _Requirements: 2.8, 2.9, 8.2_
 - [ ] 19. Final gate and report (S)
-  - Run `python -m pytest -q` (all green, count reported against 3363), the slow tests once, `git status` clean, the 200-line self-test cap test, the guard hook test. Confirm nothing under `E:\Projects\Kiroween-2026` or the real `~/.chimericmesh` changed (timestamps checked before and after). Write `.agents/tasks/demo-mode-impl/final-report.md` and `f6-findings.md`: F3 mechanism and commit, F5 rule, every F6 item with view, steps, expected, actual (including the `:memory:` plus default access finding from the design), screenshots, cut-line decisions, open questions still unanswered. No push.
+  - Run `python -m pytest -q` (all green, count reported against 3363), the slow tests once, `git status` clean, the 200-line self-test cap test, the guard hook test. Confirm nothing under `E:\Projects\Kiroween-2026` or the real `~/.chimericmesh` changed (timestamps checked before and after). Write `.agents/tasks/demo-mode-impl/final-report.md` and `f6-findings.md`: F3 mechanism and commit, F5 rule, every F6 item with view, steps, expected, actual (including the `:memory:` plus default access finding from the design), screenshots, cut-line decisions, decisions D1 to D13 and where each is implemented. No push.
   - _Requirements: 1.8, 8.1, 8.3_
