@@ -49,7 +49,7 @@ def test_list_returns_status_objects_in_creation_order_unassigned_last(svc_mem_s
     first = body[0]
     for key in ("id", "name", "builtin", "hosts", "app_names", "protocols", "code_folder", "created_at",
                 "updated_at", "last_seen", "state", "error_rate", "open_incidents", "events_total",
-                "log_sources"):
+                "log_sources", "muted", "events_dropped"):
         assert key in first
     assert first["state"] == "never_seen"
     assert first["code_folder"] is not None            # R8.2

@@ -24,6 +24,9 @@ _own("discovery",                                       # none of these has an M
      ("GET", "/api/discovery/scans/{scan_id}"),
      ("POST", "/api/discovery/suggestions/{suggestion_id}/accept"),
      ("POST", "/api/discovery/suggestions/{suggestion_id}/dismiss"))
+_own("mute",                                            # no MCP tool and no agent route (demo-mode R3.8)
+     ("PUT", "/api/services/{service_id}/mute"), ("DELETE", "/api/services/{service_id}/mute"),
+     ("GET", "/api/mutes"))
 _own("auto-approval",
      ("GET", "/api/proposals"), ("POST", "/api/proposals"), ("GET", "/api/proposals/{pid}"),
      ("POST", "/api/proposals/{pid}/complete"), ("POST", "/api/proposals/{pid}/decide"),

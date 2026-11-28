@@ -69,7 +69,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
     - Edit `hub.py` (one slot and two lines in `ingest`), `services/registry.py` (`set_mute_check`, skip `observe`), `api.py` (wire list, store, gate; load at start).
     - Verify: new tests, existing hub, tagging and stats tests, full suite, store benchmark unchanged (`CHIMERICMESH_SKIP_BENCH` not set once).
     - _Requirements: 3.1, 3.2, 3.3, 3.5_
-- [ ] 9. Mute REST, status fields, audit (M)
+- [x] 9. Mute REST, status fields, audit (M)
   - Tests first in `tests/unit/test_mute_routes.py`: PUT needs the token (401 without, limiter as usual), DELETE does not; both idempotent, 404 for unknown id, `unassigned` accepted; `GET /api/mutes`; `muted` and `events_dropped` in `GET /api/services` and `/{id}`; `POST /api/ingest` for a muted key gives 202, `id: 0`, `muted: true`; audit rows `service_muted` and `service_unmuted` with actor and id only; 503 when the write fails. `tests/unit/test_mute_no_agent.py`: MCP tool list and agent routes unchanged (golden), `route_owners.py` lists the new routes.
   - Implement `mute/routes.py`, status fields (`services/status.py` and `services/models.py` only through a `mute_view` callable), the ingest response key. Update the tests that pin exact status key sets (named in the design).
   - Files: `mute/routes.py`, `services/status.py`, `services/registry.py`, `api.py`, tests.

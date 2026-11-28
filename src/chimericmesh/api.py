@@ -49,6 +49,7 @@ from .events import Event
 from .hub import WEB_NICK, Hub
 from .listeners import IrcServer, start_syslog, start_telnet
 from .mute.models import MutesNotMigrated
+from .mute.routes import build_router as build_mute_router
 from .mute.schema import register_migrations as register_mute_migrations
 from .mute.store import MuteStore
 from .parsers import irc_to_event, parse_syslog, telnet_to_event
@@ -374,6 +375,8 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
     app.add_middleware(HostGuard, access=access)
     app.include_router(build_router(registry, access, require_admin))
     app.include_router(build_discovery_router(discovery, require_admin))
+    if mutes is not None:
+        app.include_router(build_mute_router(mutes, require_admin))
     if approvals is not None:
         app.include_router(build_approvals_router(approvals, access, require_admin))
         register_approvals_errors(app)
@@ -423,6 +426,8 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
         if event is None:
             raise HTTPException(422, "line produced no event")
         tagged = await hub.ingest(event)
+        if tagged.id == 0:  # dropped by Mute: not stored, not counted (an ingested event always has an id)
+            return {**tagged.to_dict(), "muted": True}
         return tagged.to_dict()
 
     @app.get("/api/incidents")
