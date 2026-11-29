@@ -198,23 +198,18 @@ Manual checks (not automated):
 6. Capture real output of `ss -ltnup`, `netstat -ltnup`, `lsof` and `netstat -ano` on a non-English Windows and add them as parser fixtures.
 
 ## MCP for Kiro
-
-Run `python -m chimericmesh.mcp_server` (stdio) with `PYTHONPATH=src` and `CHIMERICMESH_URL` pointing at the hub. Add it to `.kiro/settings/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "chimericmesh": {
-      "command": "python",
-      "args": ["-m", "chimericmesh.mcp_server"],
-      "env": { "PYTHONPATH": "src", "CHIMERICMESH_URL": "http://127.0.0.1:8000" }
-    }
-  }
-}
+Installing the package does not change any Kiro settings. You add the MCP server yourself, in three steps.
+### 1. Install
+`pipx install chimericmesh`, or nothing at all if you use `uvx` (needs [uv](https://docs.astral.sh/uv/)). See "Install" above for the GitHub routes.
+### 2. Start the hub
+```powershell
+chimericmesh
 ```
+The dashboard is at http://127.0.0.1:8000. The MCP server only talks to this hub, so keep it running.
+### 3. Add the MCP server named `chimericmesh`
+Add one of these blocks to `~/.kiro/settings/mcp.json` (all your workspaces) or to `.kiro/settings/mcp.json` in a workspace. The server name must be exactly `chimericmesh`, because the agents and the power below refer to it by that name.
 
-With the installed package (pipx or uvx, see "Install") no `PYTHONPATH` is needed:
-
+Installed with pipx:
 ```json
 {
   "mcpServers": {
@@ -226,9 +221,7 @@ With the installed package (pipx or uvx, see "Install") no `PYTHONPATH` is neede
   }
 }
 ```
-
 Or without installing, through `uvx` (from PyPI; put `"--from", "git+https://github.com/HarshitDhaduk/chimericmesh"` before `"chimericmesh"` to run it from GitHub):
-
 ```json
 {
   "mcpServers": {
@@ -240,11 +233,20 @@ Or without installing, through `uvx` (from PyPI; put `"--from", "git+https://git
   }
 }
 ```
-
-Tools: `list_incidents`, `get_incident`, `find_code_for_incident`, `recent_events`, `announce_to_irc`, `resolve_incident`.
-
+From a checkout (contributors; this is what the repository's own `.kiro/settings/mcp.json` has, run with the repository root as the working directory):
+```json
+{
+  "mcpServers": {
+    "chimericmesh": {
+      "command": "python",
+      "args": ["-m", "chimericmesh.mcp_server"],
+      "env": { "PYTHONPATH": "src", "CHIMERICMESH_URL": "http://127.0.0.1:8000" }
+    }
+  }
+}
+```
+Tools (17): `list_incidents`, `get_incident`, `find_code_for_incident`, `recent_events`, `announce_to_irc`, `resolve_incident`, `propose_remediation`, `get_proposal`, `list_proposals`, `complete_proposal`, `list_services`, `get_service`, `service_events`, `explain_log_window`, `find_code_for_service`, `verify_proposal`, `wait_for_work`.
 Optional: set `CHIMERICMESH_WEBHOOK_URL` for webhooks and `CHIMERICMESH_CODE_ROOT` for code lookups.
-
 ## How incidents behave
 
 - **Hosts:** Syslog carries a host field. For IRC and Telnet, a leading `hostname:` in the message (for example `web02: upstream timed out` or `ALERT sw-core-1: Failed password`) sets the host. Otherwise the IRC nick or the Telnet peer address is used.
@@ -280,17 +282,33 @@ The full write-up, with commit evidence for each claim, is in [`docs/kiro-usage.
 - Power: `powers/chimericmesh-remediation/`
 
 ## Kiro agent and power
+Both are optional and need the MCP server from "MCP for Kiro" (named `chimericmesh`). Installing the package does not copy or enable them.
+### 4. Optional: the custom agents
+**`mesh-responder`** (`.kiro/agents/mesh-responder.json`) runs the human-approved remediation loop on demand. **`mesh-watcher`** (`.kiro/agents/mesh-watcher.json`) is the watch-mode profile (see "Agent watch mode"). Neither defines an MCP server itself: they set `includeMcpJson` to `true` and use the `chimericmesh` server from your `mcp.json`. They list `file://.kiro/steering/project.md` under `resources`, which is a ChimericMesh steering file; outside this repository, delete that line from your copy or add your own steering file. They auto-allow only the read-only MCP tools (`mesh-watcher` also the watch and proposal tools; the hub holds its approval gate), and keep the permission rules of the repository versions.
 
-**Custom agent `mesh-responder`** (`.kiro/agents/mesh-responder.json`) runs the human-approved remediation loop. It defines the `chimericmesh` MCP server inline, loads `.kiro/steering/project.md`, and auto-allows only the read-only MCP tools (`list_incidents`, `get_incident`, `find_code_for_incident`, `recent_events`, `list_proposals`, `get_proposal`). `announce_to_irc`, `propose_remediation`, `complete_proposal`, `resolve_incident`, shell and file writes ask for permission. Select it with the agent picker in Kiro IDE, or `/agent` in Kiro CLI, after trusting the workspace. Start the hub first (`chimericmesh`, or `python -m chimericmesh` from a checkout).
+Copy the files into your workspace's `.kiro/agents/` folder (create it first). Raw URLs:
+- https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/.kiro/agents/mesh-responder.json
+- https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/.kiro/agents/mesh-watcher.json
 
-**Power `chimericmesh-remediation`** (`powers/chimericmesh-remediation/`) uses the Agent Plugins layout: `plugin.json`, `mcp.json`, and `skills/` (`getting-started`, `remediation-loop`, `triage`). To install it, open the Powers panel, choose Add Custom Power, then Import power from a folder, and select that directory.
+```powershell
+New-Item -ItemType Directory -Force .kiro\agents | Out-Null
+Invoke-WebRequest https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/.kiro/agents/mesh-responder.json -OutFile .kiro\agents\mesh-responder.json
+Invoke-WebRequest https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/.kiro/agents/mesh-watcher.json -OutFile .kiro\agents\mesh-watcher.json
+```
+Trust the workspace, start the hub, then select the agent with the agent picker in Kiro IDE or `/agent` in Kiro CLI. In a checkout the agents are already in place and use the repository's own `.kiro/settings/mcp.json`.
+### 5. Optional: the power
+**Power `chimericmesh-remediation`** (`powers/chimericmesh-remediation/`) uses the Agent Plugins layout: `plugin.json`, `mcp.json` and `skills/` (`getting-started`, `remediation-loop`, `triage`, `watch-mode`). Its `mcp.json` starts the server with `uvx chimericmesh mcp`, so it needs `uv` on your PATH. Kiro prefixes the power's server name on install, so it does not replace the `chimericmesh` server from step 3; the agents above use the one from `mcp.json`.
+- From GitHub: open the Powers panel, choose Add Custom Power, then Import power from a repository URL, and enter https://github.com/HarshitDhaduk/chimericmesh/tree/main/powers/chimericmesh-remediation
+- From a checkout: Add Custom Power, then Import power from a folder, and select `powers/chimericmesh-remediation`.
 
-`tests/unit/test_kiro_assets.py` checks both files statically (JSON validity, tool names against the MCP server, consistency with `.kiro/settings/mcp.json`). It does not show that Kiro loads them.
+Kiro CLI installs powers only from a catalog name or a local folder.
+
+`tests/unit/test_kiro_assets.py` checks the agents and the power statically (JSON validity, tool names against the MCP server, consistency with `.kiro/settings/mcp.json`). It does not show that Kiro loads them.
 - PBT: `tests/pbt/`
 
 ## Agent watch mode
 
-The custom agent **`mesh-watcher`** (`.kiro/agents/mesh-watcher.json`) keeps one Kiro session running as a watcher. It loops on `wait_for_work`, investigates an incident with the read-only tools, sends one `propose_remediation` per incident with `files` (absolute paths inside the service's code folder), `estimated_lines` and `verification`, and edits code only after the hub reports the proposal as approved and `verify_proposal` answers `ok`. Ids are `p1`, `p2` and so on. The power skill `watch-mode` carries the same loop. The existing `mesh-responder` agent, `.kiro/settings/mcp.json` and the power's own `mcp.json` are unchanged.
+The custom agent **`mesh-watcher`** (`.kiro/agents/mesh-watcher.json`) keeps one Kiro session running as a watcher. It loops on `wait_for_work`, investigates an incident with the read-only tools, sends one `propose_remediation` per incident with `files` (absolute paths inside the service's code folder), `estimated_lines` and `verification`, and edits code only after the hub reports the proposal as approved and `verify_proposal` answers `ok`. Ids are `p1`, `p2` and so on. The power skill `watch-mode` carries the same loop. Like `mesh-responder`, it takes the `chimericmesh` server from `mcp.json` (`includeMcpJson`); see "Kiro agent and power" for installing it outside this repository.
 
 Setup: trust the workspace in Kiro (an untrusted workspace does not load the profile or its MCP server), start the hub (`chimericmesh`, or `python -m chimericmesh` from a checkout), register a service with a code folder, and select `mesh-watcher`. Tools added for the loop: `list_services`, `get_service`, `service_events`, `explain_log_window`, `find_code_for_service`, `verify_proposal` and `wait_for_work`. They only read; none takes the admin token.
 
@@ -308,9 +326,9 @@ The snippet is a standing allow. It also applies while a proposal is still `pend
 
 ### Waiting and timeouts
 
-`wait_for_work` holds the request for 25 seconds at most (the hard ceiling; `CHIMERICMESH_WATCH_MAX_WAIT` can only lower it) and then returns `status: "timeout"`. The MCP server's own client timeout is 35 seconds, and the profile sets `requestTimeout` to 120000 ms (the Kiro default).
+`wait_for_work` holds the request for 25 seconds at most (the hard ceiling; `CHIMERICMESH_WATCH_MAX_WAIT` can only lower it) and then returns `status: "timeout"`. The MCP server's own client timeout is 35 seconds, and Kiro's default `requestTimeout` is 120000 ms (the profile no longer sets it).
 
-Live check, 2026-11-23, Kiro IDE with `mesh-watcher`: one call with the default returned `timeout` after the full wait, with no tool error. No fallback was needed. Which file the IDE reads `requestTimeout` from was **not** checked. It can be set in the profile (`mcpServers.chimericmesh.requestTimeout`) or in `.kiro/settings/mcp.json`; that file is unchanged by this module, so add the value there yourself if the call ever fails with an IDE timeout. As a fallback, set `CHIMERICMESH_WATCH_MAX_WAIT` (for example `10`) in the environment of the hub process, the terminal that runs `python -m chimericmesh`, and restart the hub. Only the hub reads it; an entry in the profile's `env` changes nothing.
+Live check, 2026-11-23, Kiro IDE with `mesh-watcher`: one call with the default returned `timeout` after the full wait, with no tool error. No fallback was needed. Which file the IDE reads `requestTimeout` from was **not** checked. The profile no longer carries a server, so it can only be set as `mcpServers.chimericmesh.requestTimeout` in your `.kiro/settings/mcp.json` (or `~/.kiro/settings/mcp.json`); add it there yourself if the call ever fails with an IDE timeout. As a fallback, set `CHIMERICMESH_WATCH_MAX_WAIT` (for example `10`) in the environment of the hub process, the terminal that runs `python -m chimericmesh`, and restart the hub. Only the hub reads it; an entry in the profile's `env` changes nothing.
 
 ### Optional enforcement hook
 
