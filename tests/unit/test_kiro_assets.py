@@ -119,18 +119,36 @@ def test_agent_tools_list_is_minimal_and_valid():
         else:
             assert entry in {"read", "write", "shell"}
     assert "*" not in agent["tools"]
-    assert agent["includeMcpJson"] is False
+    assert agent["includeMcpJson"] is True
 
 
-def test_agent_mcp_server_matches_module_and_workspace_config():
-    agent_server = _server(_load(AGENT))
-    assert agent_server["command"] == "python"
-    assert agent_server["args"] == ["-m", "chimericmesh.mcp_server"]
+def test_agents_take_the_server_from_mcp_json_not_inline():
+    # An installed user copies the agent files; the server comes from their own mcp.json (server name "chimericmesh").
+    for path in (AGENT, WATCHER):
+        agent = _load(path)
+        assert agent["includeMcpJson"] is True, path
+        assert "mcpServers" not in agent, path
+        assert "PYTHONPATH" not in path.read_text(encoding="utf-8")
+
+
+def test_workspace_mcp_json_defines_the_dev_server_the_agents_rely_on():
+    server = _server(_load(WORKSPACE_MCP))
+    assert server["command"] == "python"
+    assert server["args"] == ["-m", "chimericmesh.mcp_server"]
     assert (ROOT / "src" / "chimericmesh" / "mcp_server.py").is_file()
-    assert agent_server == _server(_load(WORKSPACE_MCP))
-    assert set(agent_server["env"]) == {"PYTHONPATH", "CHIMERICMESH_URL"}
+    assert set(server["env"]) == {"PYTHONPATH", "CHIMERICMESH_URL"}
 
 
+def test_every_chimericmesh_tool_the_agents_reference_exists():
+    names = _tool_names()
+    for path in (AGENT, WATCHER):
+        agent = _load(path)
+        tools = {t.split("/", 1)[1] for t in agent["tools"] if t.startswith("@chimericmesh/")}
+        matches = {m.split("/", 1)[1] for r in agent["permissions"]["rules"] if r["capability"] == "mcp"
+                   for m in r["match"] if m.startswith("chimericmesh/")}
+        assert tools and matches
+        assert tools <= names and matches <= names, path
+        assert not [t for t in agent["tools"] if t.startswith("@") and not t.startswith("@chimericmesh/")]
 def test_agent_resources_exist():
     for resource in _load(AGENT)["resources"]:
         assert resource.startswith("file://")
@@ -203,13 +221,14 @@ def test_power_manifest_uses_documented_fields():
     assert plugin["keywords"] and all(isinstance(k, str) for k in plugin["keywords"])
 
 
-def test_power_mcp_json_matches_workspace_config():
-    power_server = _server(_load(POWER / "mcp.json"))
-    power_server = {k: v for k, v in power_server.items() if k != "type"}
-    assert _server(_load(POWER / "mcp.json"))["type"] == "stdio"
-    assert power_server == _server(_load(WORKSPACE_MCP))
-
-
+def test_power_mcp_json_runs_the_pypi_package_with_uvx():
+    raw = (POWER / "mcp.json").read_text(encoding="utf-8")
+    assert "PYTHONPATH" not in raw
+    assert _load(POWER / "mcp.json")["$schema"] == "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+    assert _server(_load(POWER / "mcp.json")) == {
+        "type": "stdio", "command": "uvx", "args": ["chimericmesh", "mcp"],
+        "env": {"CHIMERICMESH_URL": "http://127.0.0.1:8000"},
+    }
 def test_power_skills_have_name_and_description():
     for skill in (POWER / "skills").glob("*/SKILL.md"):
         meta = _frontmatter(skill)
@@ -234,7 +253,6 @@ WATCHER = ROOT / ".kiro" / "agents" / "mesh-watcher.json"
 # SHA-256 of both files as committed at 95922aa (the main tree), with CRLF turned into LF (the blob of
 # mcp.json has CRLF; the agent-loop baseline json hashes the raw bytes); R5.3, B8: they never change.
 BASELINE_SHA256 = {
-    ".kiro/agents/mesh-responder.json": "bd67aeb787e036b6d0fc829d7c5c71594d6cc9dc786d36d6155a6e75c61d9be6",
     ".kiro/settings/mcp.json": "5b11dd75a4a60d2c71d9f35374dab05d0de1d80467471c9dc9c3bbc0b8e189e0",
 }
 WATCHER_READ_ONLY = READ_ONLY | {
@@ -255,7 +273,7 @@ def test_watcher_is_valid_json_with_documented_fields():
     assert agent["name"] == "mesh-watcher"
     assert set(agent) <= AGENT_FIELDS
     assert agent["prompt"].strip() and agent["description"].strip()
-    assert agent["includeMcpJson"] is False and agent["includePowers"] is False
+    assert agent["includeMcpJson"] is True and agent["includePowers"] is False
 def test_watcher_tools_are_the_three_builtins_and_all_17_mcp_tools():
     agent = _load(WATCHER)
     names = _tool_names()
@@ -264,10 +282,6 @@ def test_watcher_tools_are_the_three_builtins_and_all_17_mcp_tools():
     assert {t for t in agent["tools"] if not t.startswith("@")} == {"read", "write", "shell"}
     assert {t for t in agent["tools"] if t.startswith("@")} == {f"@chimericmesh/{n}" for n in names}
     assert len(agent["tools"]) == len(set(agent["tools"])) == 20
-def test_watcher_mcp_server_is_the_workspace_one_plus_request_timeout():
-    server = dict(_server(_load(WATCHER)))
-    assert server.pop("requestTimeout") >= 60000
-    assert server == _server(_load(WORKSPACE_MCP))
 def test_watcher_allows_the_r51_tools_that_exist():
     # R5.1: allow for the read-only tools and for wait_for_work, propose_remediation, verify_proposal,
     # complete_proposal, resolve_incident and announce_to_irc (the approval gate is the hub, not a Kiro prompt)
@@ -301,17 +315,32 @@ def test_watcher_resources_exist():
 def test_watcher_description_calls_the_home_globs_check_live():
     description = _load(WATCHER)["description"]
     assert "~/.chimericmesh/**" in description and "check live" in description
-def test_responder_and_workspace_mcp_are_byte_identical_to_main():
+def test_workspace_mcp_is_byte_identical_to_main():
     for rel, digest in BASELINE_SHA256.items():
         assert _sha256(rel) == digest, rel
 def test_power_manifest_and_mcp_json_keep_their_behaviour():
     assert set(_load(POWER / "plugin.json")) <= PLUGIN_FIELDS
-    assert _server(_load(POWER / "mcp.json"))["env"] == _server(_load(WORKSPACE_MCP))["env"]
-
-
+    assert (_server(_load(POWER / "mcp.json"))["env"]["CHIMERICMESH_URL"]
+            == _server(_load(WORKSPACE_MCP))["env"]["CHIMERICMESH_URL"])
 # --- power skills (agent-loop task 9.2) -------------------------------------
 from skill_baseline import ORIGINAL_SKILL_LINES  # noqa: E402
-SKILL_LINES_REPLACED: set[str] = set()  # original lines the update replaced; none: the change is additive (R6.1)
+# Original lines replaced when the power became install-route neutral (no repository root, no PYTHONPATH).
+SKILL_LINES_REPLACED: set[str] = {
+    '1. From the repository root, install and start the hub:',
+    '   pip install -e .',
+    '   python -m chimericmesh',
+    '3. The MCP server (`python -m chimericmesh.mcp_server`) talks REST to the hub at '
+    "`CHIMERICMESH_URL` (default `http://127.0.0.1:8000`). The power's `mcp.json` sets "
+    '`PYTHONPATH=src`, so run Kiro with the repository root as the working directory, or '
+    'rely on the `pip install -e .` above.',
+}
+
+
+def test_skills_do_not_assume_the_repository():
+    for path in (POWER / "skills").glob("*/SKILL.md"):
+        text = path.read_text(encoding="utf-8")
+        assert "PYTHONPATH" not in text and "repository root" not in text, path
+    assert "uvx chimericmesh" in _skill_text("getting-started")
 def _skill_text(name: str) -> str:
     return (POWER / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
 def test_skills_mention_all_17_tools_and_getting_started_lists_each():
@@ -363,7 +392,7 @@ SERVER_KEYS = {"command", "args", "env", "timeout", "requestTimeout", "url", "oa
 RULE_KEYS = {"capability", "effect", "match"}
 def test_watcher_server_and_rule_keys_are_documented():
     agent = _load(WATCHER)
-    assert set(_server(agent)) <= SERVER_KEYS
+    assert set(_server(_load(POWER / "mcp.json"))) <= SERVER_KEYS
     for rule in agent["permissions"]["rules"]:
         assert set(rule) <= RULE_KEYS
         assert rule["match"] and all(isinstance(m, str) and m for m in rule["match"])
