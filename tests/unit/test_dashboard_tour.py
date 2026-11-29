@@ -93,6 +93,32 @@ def test_the_reducer_is_pure_and_total_on_bad_input():
         assert out == {"step": 2, "open": True}
 def test_walking_next_seven_times_visits_every_step_once():
     assert run_tour("(() => { let s = {step: 0, open: true}; const seen = [s.step]; for (let i = 0; i < 9; i++) { s = tourReduce(s, {type: 'next'}); seen.push(s.step); } return seen; })()") == [0, 1, 2, 3, 4, 5, 6, 6, 6, 6]
+# ---- what to outline, and the lock note --------------------------------------------------------------
+def test_on_the_step_view_only_the_target_is_outlined():
+    assert run_tour("tourTargets(1, 'overview')") == ["incidents"]
+    assert run_tour("tourTargets(5, 'service')") == ["mute"]
+    assert run_tour("tourTargets(2, 'service')") == ["nav-services"]  # an app page counts as Services for the nav
+def test_off_the_step_view_the_nav_button_that_leads_there_is_outlined_too():
+    assert run_tour("tourTargets(4, 'discovery')") == ["proposals", "nav-overview"]
+    assert run_tour("tourTargets(5, 'overview')") == ["mute", "nav-services"]
+    assert run_tour("tourTargets(6, 'service')") == ["exit-demo", "nav-rules"]
+    assert run_tour("tourTargets(0, 'home')") == ["nav-overview"]
+def test_targets_are_total_on_bad_input():
+    for a in ("-1, 'overview'", "99, 'overview'", "null, null", "'x', 5"):
+        out = run_tour(f"tourTargets({a})")
+        assert isinstance(out, list) and all(isinstance(x, str) for x in out)
+def test_a_locked_step_says_so_and_names_the_unlock_step():
+    for sid in ("discovery", "proposal", "mute"):
+        note = run_tour(f"tourLockNote('{sid}', true)")
+        assert "Unlock to approve" in note and "locked" in note.lower()
+        assert run_tour(f"tourLockNote('{sid}', false)") == ""
+    for sid in ("overview", "incident", "services", "exit", "bogus"):
+        assert run_tour(f"tourLockNote('{sid}', true)") == ""
+def test_the_scheduler_keeps_the_outline_on_targets_drawn_late():
+    sched = ds.strip_comments(ds.section("SCHEDULER"))
+    assert re.search(r"id: 'tour-mark', every: 1000, last: 0, view: '\*', run: \(\) => tourMark\(\)", sched)
+    body = ds.strip_comments(fns_all()["tourMark"])
+    assert "scrollIntoView" not in body  # the 1 s pass never scrolls the page
 # ---- labels and storage text -------------------------------------------------------------------------
 def test_labels_count_the_step_and_turn_the_last_next_into_exit_demo():
     assert run_tour("tourLabels({step: 0, open: true})") == {"counter": "Step 1 of 7", "next": "Next", "backDisabled": True, "last": False}
@@ -154,7 +180,7 @@ def test_getting_started_is_hidden_while_the_tour_is_open():
     assert re.search(r"body\.tour-open #guide\s*\{[^}]*display:\s*none", css())
 # ---- behaviour (text of the DOM code) -----------------------------------------------------------------
 def tour_code() -> str:
-    names = ("tourApply", "tourDispatch", "tourRender", "tourRoute", "tourStart", "wireTour", "tourSave", "tourLoad", "tourHighlight")
+    names = ("tourApply", "tourDispatch", "tourRender", "tourRoute", "tourStart", "wireTour", "tourSave", "tourLoad", "tourHighlight", "tourMark", "tourMarks")
     f = fns_all()
     return "\n".join(ds.strip_comments(f[n]) for n in names)
 def fns_all() -> dict[str, str]:
@@ -183,7 +209,7 @@ def test_the_page_starts_the_tour_only_for_the_demo_and_follows_every_route():
     assert "tourRoute(" in ds.strip_comments(fns_all()["showRoute"])
     assert "wireTour()" in ds.strip_comments(fns_all()["init"])
 def test_the_highlight_is_removed_before_it_is_placed_and_motion_is_not_forced():
-    body = ds.strip_comments(fns_all()["tourHighlight"])
+    body = ds.strip_comments(fns_all()["tourHighlight"]) + ds.strip_comments(fns_all()["tourRender"])
     assert "classList.remove('tour-target')" in body and "classList.add('tour-target')" in body
     assert "prefers-reduced-motion" in body
 def test_the_self_test_did_not_grow_and_tour_functions_are_not_in_it():

@@ -1238,9 +1238,9 @@ const TOUR_STEPS = [
   { id: 'incident', view: 'overview', target: 'incidents', title: 'Read their last words', body: 'Click an incident to read its hypothesis and code hint. Then type !explain in the ChimericBot terminal for a second opinion.' },
   { id: 'services', view: 'services', target: 'nav-services', title: 'Visit the haunted houses', body: 'Click Services, then open one app. Its live log is the ghost talking. The loudest app is the one in trouble.' },
   { id: 'discovery', view: 'discovery', target: 'nav-discovery', title: 'Let the ghost sniff them out', body: 'Click Discovery and run a scan. Accept the three sample apps it finds. They only join this throwaway demo.' },
-  { id: 'proposal', view: 'overview', target: 'proposals', title: 'Judge the fix', body: 'The demo agent has a fix to offer. Read it under Proposals, then press Approve or Deny. Nothing outside this demo changes.' },
-  { id: 'mute', view: 'service', target: 'mute', title: 'Hush the noisy one', body: 'Open a service and press Mute. Its events stop counting and the counter rises. Press Unmute to bring the screaming back.' },
-  { id: 'exit', view: 'rules', target: 'exit-demo', title: 'Seal the crypt', body: 'Peek at Rules to see when fixes may approve themselves. Then press Exit demo. The ghosts are swept away and your real data was never touched.' },
+  { id: 'proposal', view: 'overview', target: 'proposals', title: 'Judge the fix', body: 'Click Overview. The demo agent left a fix under Proposals. Read it, then press Approve or Deny. Nothing outside this demo changes.' },
+  { id: 'mute', view: 'service', target: 'mute', title: 'Hush the noisy one', body: 'Click Services, open the noisiest app and press Mute. Its events stop counting and the dropped counter rises. Unmute brings the screams back.' },
+  { id: 'exit', view: 'rules', target: 'exit-demo', title: 'Seal the crypt', body: 'Click Rules to see when a fix may approve itself. Then press Exit demo: the ghosts are swept away and your real data was never touched.' },
 ];
 const TOUR_LAST = TOUR_STEPS.length - 1;
 function tourState(s) {
@@ -1262,6 +1262,21 @@ function tourReduce(state, action) {
     if (after && after.view === action.view && TOUR_STEPS[s.step].view !== action.view) return { step: s.step + 1, open: true };
   }
   return s;
+}
+// The data-tour values to outline on `view`: the step's target, plus the nav button of the step's view when the
+// user is elsewhere (an app page counts as Services for the nav).
+function tourTargets(index, view) {
+  const step = TOUR_STEPS[Number.isInteger(index) ? Math.min(TOUR_LAST, Math.max(0, index)) : 0];
+  const out = [step.target];
+  const nav = `nav-${step.view === 'service' ? 'services' : step.view}`;
+  if (view !== step.view && !out.includes(nav)) out.push(nav);
+  return out;
+}
+// Steps whose action needs the admin token (scan, approve, mute). The demo hub runs without access enforcement,
+// so this only shows on a hub that enforces it.
+const TOUR_LOCKED = ['discovery', 'proposal', 'mute'];
+function tourLockNote(id, locked) {
+  return locked === true && TOUR_LOCKED.includes(id) ? 'This step is locked. Press Unlock to approve in the header first.' : '';
 }
 function tourLabels(state) {
   const s = tourState(state);
@@ -1625,6 +1640,7 @@ const SCHED = [
   { id: 'rules-list', every: 5000, last: 0, view: 'rules', run: () => loadRules() },
   { id: 'audit-list', every: 5000, last: 0, view: 'rules', run: () => refreshAudit() },
   { id: 'scan-poll', every: 1000, last: 0, view: 'discovery', run: () => (scanRunning() ? pollScan() : null) },
+  { id: 'tour-mark', every: 1000, last: 0, view: '*', run: () => tourMark() },
 ];
 function tick() {
   const now = Date.now();
@@ -3601,28 +3617,42 @@ const TOUR_KEY = 'cm_tour';
 function tourSave() { try { sessionStorage.setItem(TOUR_KEY, tourSerialize(STATE.tour)); } catch (e) { /* storage unavailable: the tour still works for this page */ } }
 function tourLoad() { try { return tourParse(sessionStorage.getItem(TOUR_KEY)); } catch (e) { return tourParse(null); } }
 // Outline the step's target when it is on screen. The outline is static; the pulse is CSS and only without reduced motion.
-function tourHighlight(target) {
+// Returns the first outlined node that is on screen (or null).
+function tourHighlight(targets) {
   document.querySelectorAll('.tour-target').forEach((n) => n.classList.remove('tour-target'));
-  if (!target) return;
-  const node = document.querySelector(`[data-tour="${target}"]`);
-  if (!node || node.offsetParent === null) return;
-  node.classList.add('tour-target');
-  node.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  let first = null;
+  for (const t of targets) {
+    const node = document.querySelector(`[data-tour="${t}"]`);
+    if (!node || node.offsetParent === null) continue;
+    node.classList.add('tour-target');
+    if (!first) first = node;
+  }
+  return first;
+}
+function tourMarks() { return STATE.demo === true && STATE.tour.open ? tourTargets(tourState(STATE.tour).step, STATE.route.view) : []; }
+// The scheduler's pass: a target drawn after the step began (an app's Mute row) gets its outline; never scrolls.
+function tourMark() {
+  const want = tourMarks();
+  const have = Array.from(document.querySelectorAll('.tour-target')).map((n) => n.dataset.tour);
+  const shown = want.filter((t) => { const n = document.querySelector(`[data-tour="${t}"]`); return n && n.offsetParent !== null; });
+  if (JSON.stringify(shown) !== JSON.stringify(have)) tourHighlight(want);
 }
 function tourRender(focusTitle) {
   const on = STATE.demo === true && STATE.tour.open;
   document.body.classList.toggle('tour-open', on);
   $('tour').hidden = !on;
   $('tourShow').hidden = !(STATE.demo === true && !STATE.tour.open);
-  if (!on) { tourHighlight(''); return; }
+  if (!on) { tourHighlight([]); return; }
   const step = TOUR_STEPS[tourState(STATE.tour).step], lab = tourLabels(STATE.tour);
+  const lock = tourLockNote(step.id, Boolean(STATE.lock && STATE.lock.locked));
   $('tourCount').textContent = lab.counter;
-  $('tourBody').textContent = step.body;
+  $('tourBody').textContent = lock ? `${step.body} ${lock}` : step.body;
   $('tourTitle').textContent = step.title;
   $('tourBack').disabled = lab.backDisabled;
   $('tourNext').textContent = lab.next;
-  tourHighlight(step.target);
-  if (focusTitle) $('tourTitle').focus();
+  const first = tourHighlight(tourMarks());
+  if (focusTitle && first) first.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  if (focusTitle) $('tourTitle').focus({ preventScroll: true });
 }
 function tourApply(next, focus) {
   const changed = next.step !== STATE.tour.step || next.open !== STATE.tour.open;
