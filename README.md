@@ -11,6 +11,8 @@ IRC/TCP ────┘                                         └─> webhook
 Kiro agent ── MCP (stdio) ──> REST API ──> Hub
 ```
 
+![ChimericMesh Home page with the Try the demo button and a sample incident and proposal](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/home.png)
+
 ## Quick start
 
 ### Install
@@ -52,6 +54,8 @@ Open http://127.0.0.1:8000 (the Home page) and press **Try the demo**. Nothing i
 - `chimericmesh demo` runs the same demo from a terminal without the real hub. It prints the demo address and stops on Ctrl+C. It does not open a browser.
 
 If the demo cannot start (no free ports, a child that exits), Home says why and nothing on your machine is changed.
+
+![Demo mode: the banner, three incidents from the sample apps, the demo agent's proposal and the first tour step](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/demo-mode.png)
 
 ### Mute a service
 
