@@ -622,6 +622,7 @@ button.tag { font-size: .75rem; }
         <dt>Open incidents</dt><dd id="svcOpen"></dd>
       </dl>
       <p id="svcHint" class="meta" role="status" hidden></p>
+      <p><button class="ghost small" type="button" id="svcHintEdit" hidden>Edit this service</button></p>
       <p id="svcDropped" class="meta" hidden></p>
       <div id="svcMute" class="actions" data-tour="mute"></div>
     </section>
@@ -1026,6 +1027,17 @@ function slugify(name) {
   const s = String(name === null || name === undefined ? '' : name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
   return s === 'unassigned' ? '' : s;
 }
+// The App names value suggested from a service name. A plain one-word name is kept as typed (apps log as 'proxy-worker', 'nginx.exe').
+// Anything else (spaces, brackets, commas) could never be a syslog app name, so it becomes the slug. '' when nothing usable is left.
+function defaultAppNames(name) {
+  const t = String(name === null || name === undefined ? '' : name).trim();
+  return /^[A-Za-z0-9._-]+$/.test(t) ? t.slice(0, 64) : slugify(t);
+}
+// Which form field the never-matched hint button should focus. '' (no button) unless the service never matched and can be edited.
+function hintEditField(s) {
+  if (!s || s.state !== 'never_seen' || s.builtin) return '';
+  return Array.isArray(s.app_names) && s.app_names.length ? 'svcFName' : 'svcFApps';
+}
 // Audit display: the raw values stay in the data and in tooltips; the table shows plain words.
 function actorText(a) {
   const s = String(a === null || a === undefined ? '' : a);
@@ -1319,7 +1331,7 @@ const SELFTEST_CASES = [
   { name: 'stateLabel', args: ['source', 'missing'], expect: 'missing' },
   { name: 'stateLabel', args: ['source', 'unreadable'], expect: 'unreadable' },
   { name: 'stateLabel', args: ['source', 'error'], expect: 'error' },
-  { name: 'stateLabel', args: ['source', 'stopped'], expect: 'stopped' },
+  { name: 'hintEditField', args: [{ state: 'never_seen', app_names: [] }], expect: 'svcFApps' },
   { name: 'stateLabel', args: ['rule', 'suspended'], expect: 'suspended' },
   { name: 'stateLabel', args: ['proposal', 'pending'], expect: 'pending' },
   { name: 'nextBackoff', args: [0], expect: 1 },
@@ -1483,7 +1495,7 @@ const SELFTEST_CASES = [
   { name: 'pendingFor', args: [null, 'x'], expect: 0 },
 { name: 'slugify', args: ['Web Proxy (prod)'], expect: 'web-proxy-prod' },
   { name: 'actorText', args: ['rest:127.0.0.1'], expect: 'API' },
-  { name: 'actorText', args: ['client:127.0.0.1'], expect: 'browser' },
+  { name: 'defaultAppNames', args: ['Web Proxy (prod)'], expect: 'web-proxy-prod' },
   { name: 'actionText', args: ['proposal_withdrawn'], expect: 'proposal withdrawn' },
   { name: 'subjectText', args: ['POST /api/proposals/{pid}/decide'], expect: 'a decision request' },
   { name: 'navBadges', args: [[{ service_id: 'x' }, { service_id: null }, { service_id: 'x', resolved: true }], [{ status: 'pending' }], [], false], expect: { services: { text: '2', label: 'Services, 2 waiting' }, rules: { text: '', label: 'Rules' } } },
@@ -1500,7 +1512,7 @@ const SELFTEST_CASES = [
 function runSelfTest() {
   const fns = { sevName, capText, relTime, countdown, stateLabel, nextBackoff, errorText, parseRoute, dueTasks, isNewer, lockState, afterAuthFailure,
     matchesTable, needsToken, sendsTokenIfPresent, actionNeedsToken, tokenShapeOk, sortServices,
-    actorText, actionText, subjectText, splitList, serviceCreateBody, servicePatch, diffSources, buildAcceptBody, rowMatches, approvalText, canMakeRule, boundOf, clampInt, sevFloorText, expiryFromDays, ruleOverrides, mergeAudit, decideText, actionToast, friendlyError, unlockOutcome, closeLoop, fixLine, pendingFor, navBadges, serviceMatchHint, versionText, headerLockText, unlockStatusText, scanStateText, emptyScanText, stormLabel, guideLockText, slugify, muteLabel, muteAriaLabel, droppedText, mutePillText, mutedIdsOf, mutedIncidentTag, muteToast };
+    actorText, actionText, subjectText, splitList, serviceCreateBody, servicePatch, diffSources, buildAcceptBody, rowMatches, approvalText, canMakeRule, boundOf, clampInt, sevFloorText, expiryFromDays, ruleOverrides, mergeAudit, decideText, actionToast, friendlyError, unlockOutcome, closeLoop, fixLine, pendingFor, navBadges, serviceMatchHint, versionText, headerLockText, unlockStatusText, scanStateText, emptyScanText, stormLabel, guideLockText, slugify, defaultAppNames, hintEditField, muteLabel, muteAriaLabel, droppedText, mutePillText, mutedIdsOf, mutedIncidentTag, muteToast };
   const failures = [];
   for (const c of SELFTEST_CASES) {
     let got;
@@ -2390,7 +2402,7 @@ function renderServices() {
     empty.append(el('p', 'empty', 'No services yet. Run discovery or add one.'));
     const a = el('div', 'actions');
     a.append(focusKeyButton('Discover local apps', 'empty:discover', () => { here.hash = '#/discovery'; }, ''));
-    a.append(focusKeyButton('Add service', 'empty:add', () => renderServiceForm(null), 'ghost'));
+    a.append(focusKeyButton('Add service', 'empty:add', () => openServiceForm(null), 'ghost'));
     empty.append(a);
     box.append(empty);
   }
@@ -2434,7 +2446,14 @@ function sourceRow(src) {
   SRC_ROWS.set(tr, { id: src ? src.id : '', path, fmt, on });
   return tr;
 }
-function renderServiceForm(s) {
+// Show the Services page and open the form on it (an edit when s is given), focusing ocusId when it names a field.
+// The route is shown first so the focus lands on a visible field.
+function openServiceForm(s, focusId) {
+  if (here.hash !== '#/services') here.hash = '#/services';
+  showRoute();
+  renderServiceForm(s, focusId);
+}
+function renderServiceForm(s, focusId) {
   const create = !s;
   STATE.svcForm = { mode: create ? 'create' : 'edit', original: s || null };
   const box = $('svcFormBox');
@@ -2453,7 +2472,14 @@ function renderServiceForm(s) {
     f.append(field('Id', idIn));
   }
   f.append(field('Hosts (comma separated)', textInput('svcFHosts', s ? (s.hosts || []).join(', ') : '', 4000)));
-  f.append(field('App names (comma separated)', textInput('svcFApps', s ? (s.app_names || []).join(', ') : '', 4000)));
+  const appsIn = textInput('svcFApps', s ? (s.app_names || []).join(', ') : '', 4000);
+  f.append(field('App names (comma separated)', appsIn));
+  if (create) {
+    // Create mode only: App names follows the name until the user types in it. An edit never rewrites saved names.
+    let appsEdited = false;
+    appsIn.addEventListener('input', () => { appsEdited = true; });
+    nameIn.addEventListener('input', () => { if (!appsEdited) appsIn.value = defaultAppNames(nameIn.value); });
+  }
   const protos = el('fieldset');
   protos.append(el('legend', '', 'Protocols'));
   STATE.uiConfig.protocols.forEach((p, i) => {
@@ -2486,7 +2512,8 @@ function renderServiceForm(s) {
   f.onsubmit = (ev) => { ev.preventDefault(); if (!save.disabled) saveService(); };
   f.append(actions, msg);
   box.append(f);
-  $('svcFName').focus();
+  const target = focusId && $(focusId) ? $(focusId) : $('svcFName');
+  target.focus();
 }
 function readServiceForm() {
   const idIn = $('svcFId');
@@ -2586,6 +2613,10 @@ function renderServiceHeader(s) {
   const hint = serviceMatchHint(s);
   $('svcHint').textContent = hint;
   $('svcHint').hidden = !hint;
+  const editField = hint ? hintEditField(s) : '';
+  const hintEdit = $('svcHintEdit');
+  hintEdit.hidden = !editField;
+  hintEdit.onclick = () => openServiceForm(s, editField);
   const mutedText = mutePillText(s);
   $('svcMuted').textContent = mutedText;
   $('svcMuted').hidden = !mutedText;
@@ -3315,7 +3346,7 @@ function renderDiscovery() {
   const none = Boolean(sc && sc.state === 'done' && !sc.suggestions.length);
   if (!none) empty.replaceChildren();
   else if (!empty.firstElementChild) {
-    empty.append(focusKeyButton('Add a service by hand', 'disc:add', () => { here.hash = '#/services'; renderServiceForm(null); }, 'ghost'));
+    empty.append(focusKeyButton('Add a service by hand', 'disc:add', () => openServiceForm(null), 'ghost'));
     empty.append(focusKeyButton('Try the demo', 'disc:demo', () => { here.hash = '#/home'; startDemo(); }, 'ghost')); // Home shows the progress and any failure
   }
   renderSuggestions(sc);

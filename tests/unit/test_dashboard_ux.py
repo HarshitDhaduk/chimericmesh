@@ -407,7 +407,7 @@ def test_ux16_event_times_are_24_hour_and_do_not_wrap():
 def test_ux14_empty_scan_explains_and_offers_a_manual_add():
     body = code("renderDiscovery")
     assert "emptyScanText(sc)" in body and "Nothing visible is listening here" not in body  # F4: the text says what was looked at
-    assert "discEmptySlot" in body and "renderServiceForm(null)" in body and "'#/services'" in body
+    assert "discEmptySlot" in body and "openServiceForm(null)" in body and "'#/services'" in ds.strip_comments(ds.functions(ds.script_text())["openServiceForm"])
     assert "no apps found" not in body
     assert "innerHTML" not in body
 
