@@ -121,6 +121,7 @@ def test_the_scheduler_keeps_the_outline_on_targets_drawn_late():
     # the 1 s pass scrolls only once, right after a route change, when the target first shows up
     assert "tourScrollNext" in body and "tourScrollNext = false" in body
     assert "tourScrollNext = true" in ds.strip_comments(fns_all()["tourRoute"])
+    assert re.search(r"if \(first && \(focusTitle \|\| tourScrollNext\)\)", ds.strip_comments(fns_all()["tourRender"]))  # a target already on screen at route time
 # ---- labels and storage text -------------------------------------------------------------------------
 def test_labels_count_the_step_and_turn_the_last_next_into_exit_demo():
     assert run_tour("tourLabels({step: 0, open: true})") == {"counter": "Step 1 of 7", "next": "Next", "backDisabled": True, "last": False}
@@ -217,6 +218,7 @@ def test_the_highlight_is_removed_before_it_is_placed_and_motion_is_not_forced()
     body = ds.strip_comments(fns_all()["tourHighlight"]) + ds.strip_comments(fns_all()["tourScroll"])
     assert "classList.remove('tour-target')" in body and "classList.add('tour-target')" in body
     assert "prefers-reduced-motion" in body
+    assert "matchMedia('(max-width: 640px)').matches ? 'start' : 'nearest'" in body  # on a phone the panel covers the lower half
 def test_the_self_test_did_not_grow_and_tour_functions_are_not_in_it():
     cases = cases_text()
     assert cases.count("\n") + 1 <= 200

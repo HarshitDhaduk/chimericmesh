@@ -3630,7 +3630,8 @@ function tourHighlight(targets) {
   }
   return first;
 }
-function tourScroll(node) { node.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); }
+// On a phone the fixed panel covers the lower half, so the target goes to the top; on a desktop it moves as little as it can.
+function tourScroll(node) { node.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: matchMedia('(max-width: 640px)').matches ? 'start' : 'nearest' }); }
 let tourScrollNext = false; // set by a route change: the next time a target shows up, scroll it into view once
 function tourMarks() { return STATE.demo === true && STATE.tour.open ? tourTargets(tourState(STATE.tour).step, STATE.route.view) : []; }
 // The scheduler's pass: a target drawn after the step began (an app's Mute row) gets its outline. It scrolls only once,
@@ -3657,7 +3658,7 @@ function tourRender(focusTitle) {
   $('tourBack').disabled = lab.backDisabled;
   $('tourNext').textContent = lab.next;
   const first = tourHighlight(tourMarks());
-  if (focusTitle && first) { tourScrollNext = false; tourScroll(first); }
+  if (first && (focusTitle || tourScrollNext)) { tourScrollNext = false; tourScroll(first); }
   if (focusTitle) $('tourTitle').focus({ preventScroll: true });
 }
 function tourApply(next, focus) {
