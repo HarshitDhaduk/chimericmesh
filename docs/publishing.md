@@ -57,8 +57,8 @@ Take only `chimericmesh` from TestPyPI and every dependency (`fastapi`, `uvicorn
 ```powershell
 python -m venv $env:TEMP\cm-testpypi
 $py = "$env:TEMP\cm-testpypi\Scripts\python.exe"
-& $py -m pip download --no-deps --index-url https://test.pypi.org/simple/ --dest $env:TEMP\cm-testpypi-pkgs chimericmesh==X.Y.Z
-& $py -m pip install --find-links $env:TEMP\cm-testpypi-pkgs chimericmesh==X.Y.Z
+& $py -m pip download --no-deps --index-url https://test.pypi.org/simple/ --dest $env:TEMP\cm-wheels-from-testpypi chimericmesh==X.Y.Z
+& $py -m pip install --find-links $env:TEMP\cm-wheels-from-testpypi chimericmesh==X.Y.Z
 & $env:TEMP\cm-testpypi\Scripts\chimericmesh.exe --version
 & $env:TEMP\cm-testpypi\Scripts\chimericmesh.exe --help
 ```
@@ -66,7 +66,7 @@ $py = "$env:TEMP\cm-testpypi\Scripts\python.exe"
 `chimericmesh --version` must print `chimericmesh X.Y.Z`. Start `& $env:TEMP\cm-testpypi\Scripts\chimericmesh.exe` and open http://127.0.0.1:8000 to see the dashboard. If your own hub already uses port 8000, set `CHIMERICMESH_HTTP_PORT`, `CHIMERICMESH_SYSLOG_PORT`, `CHIMERICMESH_SYSLOG_TCP_PORT`, `CHIMERICMESH_IRC_PORT`, `CHIMERICMESH_TELNET_PORT`, `CHIMERICMESH_HOME` and `CHIMERICMESH_DB` to other values first. Then remove the test install:
 
 ```powershell
-Remove-Item $env:TEMP\cm-testpypi, $env:TEMP\cm-testpypi-pkgs -Recurse -Force
+Remove-Item $env:TEMP\cm-testpypi, $env:TEMP\cm-wheels-from-testpypi -Recurse -Force
 ```
 
 ## 7. Upload to PyPI

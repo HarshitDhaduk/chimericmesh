@@ -72,9 +72,13 @@ def test_publishing_doc_has_the_procedure_and_uploads_nothing_itself():
     assert "nothing in this repository uploads" in first
     for cmd in ("python -m pip install build twine", "python -m build", "twine check dist/*",
                 "twine upload --repository testpypi dist/*",
-                'pipx install --index-url https://test.pypi.org/simple/ --pip-args="--extra-index-url https://pypi.org/simple/" chimericmesh',
+                "pip download --no-deps --index-url https://test.pypi.org/simple/",
+                "pip install --find-links $env:TEMP\\cm-wheels-from-testpypi chimericmesh==X.Y.Z",
                 "twine upload dist/*", "git tag vX.Y.Z", "git push origin vX.Y.Z", "__version__"):
         assert cmd in doc, cmd
+    # Mixing TestPyPI and PyPI in one resolve picks TestPyPI's placeholder dependencies.
+    blocks = doc.split("```")[1::2]   # the fenced commands; the prose may name the flags to warn about them
+    assert not any("--extra-index-url" in b or "unsafe-best-match" in b for b in blocks)
     assert "pypi-" not in doc.replace("`pypi-`", "")   # no token text, only the prefix name
 def test_no_publish_workflow_is_added():
     wf = ROOT / ".github" / "workflows"
