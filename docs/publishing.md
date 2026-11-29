@@ -52,18 +52,21 @@ At the prompt, type `__token__` as the user name and paste the TestPyPI token as
 
 ## 6. Install from TestPyPI in a clean environment
 
-TestPyPI does not carry the dependencies (`fastapi`, `uvicorn`, `httpx`, `pydantic`, `mcp`), so pip also looks at PyPI for them:
+Take only `chimericmesh` from TestPyPI and every dependency (`fastapi`, `uvicorn`, `httpx`, `pydantic`, `mcp`) from PyPI. Do not mix the two indexes with `--extra-index-url` or `--index-strategy unsafe-best-match`: TestPyPI carries unrelated placeholder uploads under the same names (for example a broken `fastapi 1.0`), and pip or uv then picks those because their version number is higher.
 
 ```powershell
-pipx install --index-url https://test.pypi.org/simple/ --pip-args="--extra-index-url https://pypi.org/simple/" chimericmesh
-chimericmesh --version
-chimericmesh --help
+python -m venv $env:TEMP\cm-testpypi
+$py = "$env:TEMP\cm-testpypi\Scripts\python.exe"
+& $py -m pip download --no-deps --index-url https://test.pypi.org/simple/ --dest $env:TEMP\cm-testpypi-pkgs chimericmesh==X.Y.Z
+& $py -m pip install --find-links $env:TEMP\cm-testpypi-pkgs chimericmesh==X.Y.Z
+& $env:TEMP\cm-testpypi\Scripts\chimericmesh.exe --version
+& $env:TEMP\cm-testpypi\Scripts\chimericmesh.exe --help
 ```
 
-`chimericmesh --version` must print `chimericmesh X.Y.Z`. Start `chimericmesh` and open http://127.0.0.1:8000 to see the dashboard. If your own hub already uses port 8000, set `CHIMERICMESH_HTTP_PORT`, `CHIMERICMESH_SYSLOG_PORT`, `CHIMERICMESH_SYSLOG_TCP_PORT`, `CHIMERICMESH_IRC_PORT`, `CHIMERICMESH_TELNET_PORT`, `CHIMERICMESH_HOME` and `CHIMERICMESH_DB` to other values first. Then remove the test install:
+`chimericmesh --version` must print `chimericmesh X.Y.Z`. Start `& $env:TEMP\cm-testpypi\Scripts\chimericmesh.exe` and open http://127.0.0.1:8000 to see the dashboard. If your own hub already uses port 8000, set `CHIMERICMESH_HTTP_PORT`, `CHIMERICMESH_SYSLOG_PORT`, `CHIMERICMESH_SYSLOG_TCP_PORT`, `CHIMERICMESH_IRC_PORT`, `CHIMERICMESH_TELNET_PORT`, `CHIMERICMESH_HOME` and `CHIMERICMESH_DB` to other values first. Then remove the test install:
 
 ```powershell
-pipx uninstall chimericmesh
+Remove-Item $env:TEMP\cm-testpypi, $env:TEMP\cm-testpypi-pkgs -Recurse -Force
 ```
 
 ## 7. Upload to PyPI
