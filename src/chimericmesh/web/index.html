@@ -1317,7 +1317,7 @@ const SELFTEST_CASES = [
   { name: 'capText', args: [null, 5], expect: '' },
   { name: 'relTime', args: [null, 100], expect: 'never' },
   { name: 'relTime', args: [100, 100], expect: 'just now' },
-  { name: 'relTime', args: [9988, 10000], expect: '12 s ago' },
+  { name: 'stateLabel', args: ['source', 'stopped'], expect: 'stopped' },
   { name: 'countdown', args: [100, 100], expect: 'expired' },
   { name: 'countdown', args: [90, 100], expect: 'expired' },
   { name: 'countdown', args: [2800, 100], expect: '45 min' },

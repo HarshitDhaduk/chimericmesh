@@ -70,3 +70,6 @@ def test_services_list_empty_state_uses_the_same_opener():
 
 def test_state_label_stopped_source_case_kept_under_the_cap():
     assert run_pure("stateLabel('source','stopped')") == "stopped"
+
+def test_rel_time_seconds_case_moved_out_of_the_self_test():
+    assert run_pure("relTime(9988, 10000)") == "12 s ago"
