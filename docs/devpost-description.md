@@ -54,7 +54,7 @@ The full story, with commit evidence and exported Kiro sessions, is in `docs/kir
 ## Accomplishments we're proud of
 
 - The full loop works on a real buggy app: incident, diagnosis, proposal, human approval, code fix, tests, and the error rate actually falling.
-- 3,308 automated tests, including property tests that found bugs a reviewed design still had (event ids repeating after two crashes in a row).
+- 3,948 automated tests, including property tests that found bugs a reviewed design still had (event ids repeating after two crashes in a row).
 - The same agents, steering and MCP config work unchanged in Kiro IDE and Kiro CLI.
 
 ## What we learned
@@ -73,14 +73,14 @@ kiro, kiro-cli, python, fastapi, uvicorn, sqlite, mcp, hypothesis, pytest, httpx
 
 ChimericMesh runs locally. Requires Python 3.11+. No account or login.
 
-Fastest route, with [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/):
+Fastest route, from PyPI with [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/):
 
 ```
-pipx install git+https://github.com/HarshitDhaduk/chimericmesh
+pipx install chimericmesh
 chimericmesh
 ```
 
-(or `uvx --from git+https://github.com/HarshitDhaduk/chimericmesh chimericmesh`). Open http://127.0.0.1:8000 and press **Try the demo** on the Home page. The first incident appears in about 20 seconds, and a demo agent leaves a fix to approve or deny. Press **Exit demo** to remove it. Without a hub, `chimericmesh demo` runs the same demo and prints its address.
+(or `uvx chimericmesh`, or from GitHub: `pipx install git+https://github.com/HarshitDhaduk/chimericmesh`). Open http://127.0.0.1:8000 and press **Try the demo** on the Home page. The first incident appears in about 20 seconds, and a demo agent leaves a fix to approve or deny. Press **Exit demo** to remove it. Without a hub, `chimericmesh demo` runs the same demo and prints its address.
 
 From a checkout:
 
