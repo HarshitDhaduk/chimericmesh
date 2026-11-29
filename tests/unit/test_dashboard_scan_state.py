@@ -85,5 +85,5 @@ def test_render_discovery_uses_the_pure_texts_and_a_constant_running_message():
 def test_empty_result_offers_the_two_actions():
     body = code("renderDiscovery")
     assert "'Add a service by hand'" in body and "'Try the demo'" in body
-    assert "renderServiceForm(null)" in body and "startDemo()" in body  # task 16: the button starts the demo
+    assert "openServiceForm(null)" in body and "startDemo()" in body  # task 16: the button starts the demo
     assert "innerHTML" not in body
