@@ -60,7 +60,7 @@ def _hits(catalog: Catalog, snapshot: Snapshot, os_name: str) -> list[_Hit]:
     listener_ports = {l.port for l in snapshot.listeners}
     hits: list[_Hit] = []
     for entry in catalog.entries:
-        if not entry.log_paths.get(os_name):
+        if not entry.log_paths.get(os_name) and not entry.network_only:
             continue                                          # nothing to offer on this OS (for example IIS on Linux)
         procs = matched.get(entry.app_id)
         if procs:
@@ -163,7 +163,8 @@ def build_suggestions(catalog: Catalog, snapshot: Snapshot, os_name: str, *, env
         out.append(Suggestion(
             suggestion_id=next_id(), app_id=hit.entry.app_id, name=clean_text(hit.entry.name, 80),
             protocol_label=clean_text(hit.entry.protocol_label, 20), confidence=hit.confidence,  # type: ignore[arg-type]
-            evidence=hit.evidence, candidates=tuple(cands), fingerprint=fp))
+            evidence=hit.evidence, candidates=tuple(cands), fingerprint=fp,
+            network_only=hit.entry.network_only, protocols=hit.entry.protocols, app_names=hit.entry.app_names))
     unique = list(dict.fromkeys(reasons))
     if REASON_TIME in unique:
         unique.remove(REASON_TIME)

@@ -237,7 +237,7 @@ def test_ux04_unlock_checks_the_token_with_a_privileged_read_before_saying_unloc
     wire = code("wireUnlock")
     assert "async (ev)" in wire
     assert "request('GET', '/api/discovery/dismissals')" in wire
-    assert wire.index("request('GET', '/api/discovery/dismissals')") < wire.index("setStatus(kept ? out.text")
+    assert wire.index("request('GET', '/api/discovery/dismissals')") < wire.index("setStatus(unlockStatusText(out, kept))")
     assert "'Unlocked'" in pure_block()  # the only place the word is produced is unlockOutcome(200)
     assert "unlockOutcome(" in wire and "clearToken()" in wire
     assert "'Token saved" not in ds.script_text()
@@ -406,7 +406,7 @@ def test_ux16_event_times_are_24_hour_and_do_not_wrap():
 
 def test_ux14_empty_scan_explains_and_offers_a_manual_add():
     body = code("renderDiscovery")
-    assert "No apps found. Nothing visible is listening here. Add your service by hand." in ds.functions(ds.script_text())["renderDiscovery"]
+    assert "emptyScanText(sc)" in body and "Nothing visible is listening here" not in body  # F4: the text says what was looked at
     assert "discEmptySlot" in body and "renderServiceForm(null)" in body and "'#/services'" in body
     assert "no apps found" not in body
     assert "innerHTML" not in body

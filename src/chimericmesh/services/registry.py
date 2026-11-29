@@ -43,6 +43,8 @@ from .models import (
     LogSource,
     LogSourceFields,
     LogSourcePatch,
+    MuteCheck,
+    MuteView,
     Origin,
     Service,
     ServiceChange,
@@ -51,7 +53,7 @@ from .models import (
     StatusProvider,
 )
 from .paths import inspect_log_path, normalize_code_folder, normalize_log_path
-from .status import ProviderGuard, ServiceStatus, StatsTracker, build_status, build_statuses
+from .status import UNASSIGNED, ProviderGuard, ServiceStatus, StatsTracker, build_status, build_statuses
 from .tagging import EMPTY_INDEX, ServiceIndex, build_index, resolve_service
 from .validate import (
     DEFAULT_FORMATS,
@@ -187,6 +189,8 @@ class ServiceRegistry:
         self._index: ServiceIndex = EMPTY_INDEX
         self._subs: list[_Subscription] = []
         self._status_provider: StatusProvider | None = None
+        self._mute_check: MuteCheck | None = None
+        self._mute_view: MuteView | None = None
         self._stats = StatsTracker()
         self._stats.seed(stats_rows)
         self._guard = ProviderGuard(self._clock)
@@ -244,18 +248,19 @@ class ServiceRegistry:
     def tag(self, event: Event) -> Event:
         """Assign the service of the event (R4.2). Only ``service_id`` can change."""
         found = resolve_service(self._index, event.source, event.host, event.app, event.log_source_id)
-        self._stats.observe(found, event.severity, float(self._clock()))
+        if self._mute_check is None or not self._mute_check(found or UNASSIGNED):  # muted: counters stay frozen
+            self._stats.observe(found, event.severity, float(self._clock()))
         if found == event.service_id:
             return event
         return dataclasses.replace(event, service_id=found)
 
     def statuses(self) -> list[ServiceStatus]:
         return build_statuses(list(self._services.values()), self._stats, self._open_counts(),
-                              self._status_provider, self._guard, float(self._clock()))
+                              self._status_provider, self._guard, float(self._clock()), self._mute_view)
 
     def status_of(self, service_id: str) -> ServiceStatus | None:
         return build_status(service_id, self._services, self._stats, self._open_counts(),
-                            self._status_provider, self._guard, float(self._clock()))
+                            self._status_provider, self._guard, float(self._clock()), self._mute_view)
 
     def _open_counts(self) -> Counter[str]:
         return Counter(i.service_id or "unassigned" for i in self._state.incidents(status="open"))
@@ -288,6 +293,14 @@ class ServiceRegistry:
 
     def set_status_provider(self, fn: StatusProvider | None) -> None:
         self._status_provider = fn
+
+    def set_mute_check(self, fn: MuteCheck | None) -> None:
+        """A muted key is not counted by ``tag`` (events_total, last_seen and error_rate stay frozen)."""
+        self._mute_check = fn
+
+    def set_mute_view(self, fn: MuteView | None) -> None:
+        """Where ``muted`` and ``events_dropped`` of a status come from."""
+        self._mute_view = fn
 
     # ---- helpers on the loop thread ------------------------------------------------------------
 

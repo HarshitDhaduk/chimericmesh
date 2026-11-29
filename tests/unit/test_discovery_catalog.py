@@ -206,3 +206,98 @@ def test_fingerprint_is_stable_and_sensitive():
     e1 = load_catalog(FORMATS, text=json.dumps(doc(a))).catalog.entries[0]
     e2 = load_catalog(FORMATS, text=json.dumps(doc(swapped))).catalog.entries[0]
     assert fingerprint(e1, "linux") == fingerprint(e2, "linux") != fp
+
+
+# ---- demo-mode task 12.1: network-only entries and the second packaged resource (R5.4) ----------------------
+
+def net_app(**over):
+    base = {
+        "app_id": "demo-orders-api", "name": "Orders API (demo)", "process_names": ["demo-orders-api"], "ports": [],
+        "protocol_label": "syslog", "justification": "sample app of the demo; it sends events over the network",
+        "protocols": ["syslog-udp"], "app_names": ["orders-api"], "network_only": True,
+        "log_paths": {"linux": [], "windows": [], "macos": []},
+    }
+    base.update(over)
+    return base
+
+
+def test_network_only_entry_with_empty_lists_is_valid_and_loads():
+    assert errors(doc(net_app())) == []
+    entry = load_catalog(FORMATS, text=json.dumps(doc(net_app()))).catalog.entries[0]
+    assert entry.network_only is True and entry.protocols == ("syslog-udp",) and entry.app_names == ("orders-api",)
+    assert all(entry.log_paths[o] == () for o in ("linux", "windows", "macos"))
+
+
+@pytest.mark.parametrize("drop,needle", [("app_names", "app_names"), ("protocols", "protocols")])
+def test_network_only_needs_app_names_and_protocols_and_names_the_field(drop, needle):
+    a = net_app()
+    del a[drop]
+    errs = errors(doc(a))
+    assert errs and any(needle in e for e in errs)
+
+
+@pytest.mark.parametrize("over,needle", [
+    ({"protocols": []}, "protocols"),
+    ({"protocols": ["gopher"]}, "protocols"),
+    ({"protocols": "syslog-udp"}, "protocols"),
+    ({"app_names": []}, "app_names"),
+    ({"app_names": ["a\nb"]}, "app_names"),
+    ({"app_names": [""]}, "app_names"),
+    ({"network_only": "yes"}, "network_only"),
+])
+def test_network_only_fields_are_checked(over, needle):
+    assert any(needle in e for e in errors(doc(net_app(**over))))
+
+
+def test_non_network_entry_with_empty_lists_stays_invalid():
+    a = app(log_paths={"linux": [], "windows": [], "macos": []})
+    assert any("at least one OS" in e for e in errors(doc(a)))
+    assert any("at least one OS" in e for e in errors(doc(net_app(network_only=False))))
+
+
+def test_network_only_false_is_a_normal_entry():
+    assert errors(doc(app(network_only=False))) == []
+
+
+def test_network_only_entry_keeps_checking_the_rules_it_has():
+    a = net_app(log_paths={"linux": [{"path": "relative.log", "format": "plain", "kind": "other"}],
+                           "windows": [], "macos": []})
+    assert any("must be absolute" in e for e in errors(doc(a)))
+
+
+def test_demo_resource_loads_with_three_network_only_entries():
+    load = load_catalog(FORMATS, resource="demo_apps.json")
+    assert load.reason == "" and load.catalog is not None
+    entries = {e.app_id: e for e in load.catalog.entries}
+    assert set(entries) == {"demo-orders-api", "demo-spooler", "demo-mail-bridge"}
+    assert all(e.network_only and e.ports == () and e.justification for e in entries.values())
+    assert {e.process_names for e in entries.values()} == {
+        ("demo-orders-api",), ("demo-spooler",), ("demo-mail-bridge",)}
+    assert entries["demo-orders-api"].protocols == ("syslog-udp",) and entries["demo-orders-api"].app_names == ("orders-api",)
+    assert entries["demo-spooler"].protocols == ("telnet",) and entries["demo-spooler"].app_names == ("telnet",)
+    assert entries["demo-mail-bridge"].protocols == ("irc",) and entries["demo-mail-bridge"].app_names == ("#ops",)
+    assert all(e.protocol_label in {"syslog", "telnet", "irc"} for e in entries.values())
+
+
+def test_demo_app_names_are_accepted_by_the_service_validator():
+    from chimericmesh.services.validate import validate_service_fields
+    for e in load_catalog(FORMATS, resource="demo_apps.json").catalog.entries:
+        validate_service_fields({"id": "x", "name": "x", "protocols": list(e.protocols),
+                                 "app_names": list(e.app_names)}, for_create=True)
+
+
+def test_the_real_catalog_has_no_network_only_entry_and_loads_by_default():
+    load = load_catalog(FORMATS)
+    assert load.catalog is not None and not any(e.network_only for e in load.catalog.entries)
+    assert load.catalog.entries == load_catalog(FORMATS, resource="legacy_apps.json").catalog.entries
+
+
+@pytest.mark.parametrize("name", ["../x.json", "legacy_apps.json/../demo_apps.json", "other.json", "", "demo_apps",
+                                  "C:\\x.json", "demo_apps.json\x00"])
+def test_only_two_fixed_resource_names_are_accepted(name):
+    load = load_catalog(FORMATS, resource=name)
+    assert load.catalog is None and "resource" in load.reason
+
+
+def test_a_text_override_still_wins_over_the_resource():
+    assert load_catalog(FORMATS, text=json.dumps(doc()), resource="demo_apps.json").catalog.entries[0].app_id == "nginx"

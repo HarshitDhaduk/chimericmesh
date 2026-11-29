@@ -105,13 +105,13 @@ def tags():
     return ds.html_parser().tags
 
 
-def test_nav_has_four_buttons_and_the_view_containers_exist():
+def test_nav_has_five_buttons_and_the_view_containers_exist():
     page = ds.load_page()
     nav = re.search(r'<nav aria-label="Views">(.*?)</nav>', page, re.S)
     assert nav, "nav aria-label=Views"
-    assert len(re.findall(r"<button\b", nav.group(1))) == 4
+    assert len(re.findall(r"<button\b", nav.group(1))) == 5  # Home first (demo-mode task 16)
     containers = {a.get("data-view") for t, a in tags() if t == "div" and a.get("data-view")}
-    assert {"overview", "services", "discovery", "rules"} <= containers
+    assert {"home", "overview", "services", "discovery", "rules"} <= containers
 
 
 def test_overview_content_is_inside_view_overview():
@@ -146,7 +146,7 @@ def test_scheduler_has_the_overview_tasks():
 PRIVILEGED_EXPECTED = [
     ("POST", "/api/services"), ("PATCH", "/api/services/web"), ("DELETE", "/api/services/web"),
     ("POST", "/api/services/web/log-sources"), ("PATCH", "/api/services/web/log-sources/ls-1"),
-    ("DELETE", "/api/services/web/log-sources/ls-1"),
+    ("DELETE", "/api/services/web/log-sources/ls-1"), ("PUT", "/api/services/web/mute"),
     ("POST", "/api/discovery/scan"), ("GET", "/api/discovery/scans/s1"),
     ("POST", "/api/discovery/suggestions/g1/accept"), ("POST", "/api/discovery/suggestions/g1/dismiss"),
     ("GET", "/api/discovery/dismissals"), ("DELETE", "/api/discovery/dismissals"),
@@ -162,12 +162,13 @@ TOKEN_FREE = [
     ("GET", "/api/stats"), ("GET", "/api/events"), ("GET", "/api/workflow"), ("GET", "/api/chat"),
     ("GET", "/api/ui-config"), ("GET", "/api/services/web/stream"), ("POST", "/api/ingest"),
     ("POST", "/api/demo/storm"), ("POST", "/api/proposals"), ("POST", "/api/proposals/p1/complete"),
+    ("DELETE", "/api/services/web/mute"), ("GET", "/api/mutes"),
     ("POST", "/api/services/web"), ("GET", "/api/rules/resume"), ("POST", "/api/rules/r1/pause/x"),
     ("POST", "/api/servicesX"), ("POST", "/api/terminal/x"),
 ]
 ACTIONS_YES = {"svc-save", "svc-source-edit", "scan-start", "suggestion-accept", "suggestion-dismiss",
                "dismissals-clear", "proposal-approve", "proposal-deny", "rule-create", "rule-edit", "rule-enable",
-               "rules-resume", "rule-from-proposal"}
+               "rules-resume", "rule-from-proposal", "svc-mute"}
 ACTIONS_NO = {"rules-pause-all", "rule-pause", "rule-revoke", "proposal-withdraw"}
 ACTIONS_COND = {"terminal-send"}
 
@@ -252,7 +253,7 @@ def test_token_storage_key_and_no_local_storage_or_url_or_console():
     code = ds.strip_comments(ds.script_text())
     assert re.search(r"const TOKEN_KEY = 'cm\.token';", code)
     for m in re.finditer(r"sessionStorage\.(\w+)\(([^)]*)\)", code):
-        assert m.group(2).startswith("TOKEN_KEY"), m.group(0)
+        assert m.group(2).startswith(("TOKEN_KEY", "TOUR_KEY")), m.group(0)  # TOUR_KEY: the demo tour step (task 17), never the token
     assert not re.search(r"localStorage\.\w+\(\s*TOKEN_KEY", code)
     assert "token=" not in code.lower()
     assert "console." not in code
@@ -272,7 +273,7 @@ def test_unlock_form_input():
     submit = ds.strip_comments(ds.section("INIT") + ds.section("VIEWS"))
     assert "$('tokenInput').value = ''" in submit
     assert "tokenShapeOk(" in submit and "saveToken(" in submit
-    assert "'Unlocked'" in fns["applyLock"]
+    assert "headerLockText(" in fns["applyLock"]  # F2: the word itself lives in the pure headerLockText
 
 
 def test_auth_failure_handling():

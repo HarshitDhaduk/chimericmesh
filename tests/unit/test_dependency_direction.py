@@ -32,6 +32,11 @@ FILE_GROUPS: dict[str, str] = {
     "services/": "services",
     "connectors/": "connectors",
     "discovery/": "discovery",
+    "mute/": "mute",
+    "demo/scenario.py": "demo-scenario",
+    "demo/hub.py": "wiring",
+    "demo/apps/": "demo-apps",
+    "demo/": "demo",
     "approvals/": "auto-approval",
     "agent/": "agent-loop",
     "web/__init__.py": "dashboard",
@@ -50,7 +55,7 @@ FILE_GROUPS: dict[str, str] = {
 }
 
 ALL_GROUPS = [
-    "core", "store", "services", "connectors", "discovery",
+    "core", "store", "services", "connectors", "discovery", "mute", "demo-scenario", "demo-apps", "demo",
     "auto-approval", "agent-loop", "dashboard", "wiring",
 ]
 
@@ -61,6 +66,10 @@ MAY_IMPORT: dict[str, set[str]] = {
     "services": {"core", "store", "services"},
     "connectors": {"core", "store", "services", "connectors"},
     "discovery": {"core", "store", "services", "discovery"},
+    "mute": {"core", "store", "services", "mute"},
+    "demo-scenario": {"demo-scenario"},
+    "demo-apps": {"demo-apps", "demo-scenario"},
+    "demo": {"core", "store", "services", "discovery", "mute", "demo", "demo-scenario"},
     "auto-approval": {"core", "store", "services", "auto-approval"},
     "agent-loop": {"core", "store", "services", "auto-approval", "agent-loop"},
     "dashboard": {"core", "dashboard"},
@@ -74,6 +83,8 @@ THIRD_PARTY_FILES: dict[str, set[str]] = {
     "services/deps.py": {"fastapi", "starlette", "pydantic"},
     "services/routes.py": {"fastapi", "starlette", "pydantic"},
     "discovery/routes.py": {"fastapi", "starlette", "pydantic"},
+    "mute/routes.py": {"fastapi", "starlette", "pydantic"},
+    "demo/routes.py": {"fastapi", "starlette"},
     "approvals/routes.py": {"fastapi", "starlette", "pydantic"},
     "agent/routes.py": {"fastapi", "starlette", "pydantic"},
     "web/stream.py": {"fastapi", "starlette"},

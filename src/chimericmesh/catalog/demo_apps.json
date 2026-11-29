@@ -1,0 +1,41 @@
+{
+ "version": 1,
+ "apps": [
+  {
+   "app_id": "demo-orders-api",
+   "name": "Orders API (demo)",
+   "process_names": ["demo-orders-api"],
+   "ports": [],
+   "protocol_label": "syslog",
+   "justification": "Sample app of the demo. It sends Syslog over UDP and has no log file.",
+   "protocols": ["syslog-udp"],
+   "app_names": ["orders-api"],
+   "network_only": true,
+   "log_paths": {"linux": [], "windows": [], "macos": []}
+  },
+  {
+   "app_id": "demo-spooler",
+   "name": "Print spooler (demo)",
+   "process_names": ["demo-spooler"],
+   "ports": [],
+   "protocol_label": "telnet",
+   "justification": "Sample app of the demo. It sends its log over Telnet and has no log file.",
+   "protocols": ["telnet"],
+   "app_names": ["telnet"],
+   "network_only": true,
+   "log_paths": {"linux": [], "windows": [], "macos": []}
+  },
+  {
+   "app_id": "demo-mail-bridge",
+   "name": "Mail bridge (demo)",
+   "process_names": ["demo-mail-bridge"],
+   "ports": [],
+   "protocol_label": "irc",
+   "justification": "Sample app of the demo. It reports to the #ops IRC channel and has no log file.",
+   "protocols": ["irc"],
+   "app_names": ["#ops"],
+   "network_only": true,
+   "log_paths": {"linux": [], "windows": [], "macos": []}
+  }
+ ]
+}

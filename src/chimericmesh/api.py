@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from . import __version__
 from .agent.ports import AgentPorts
 from .agent.routes import build_router as build_agent_router
 from .agent.service import AgentService
@@ -44,9 +45,21 @@ from .discovery.routes import build_router as build_discovery_router
 from .discovery.runner import SubprocessRunner
 from .discovery.schema import register_migrations as register_discovery_migrations
 from .discovery.text import os_name_from_platform
+from .demo.agent import run_demo_agent
+from .demo.config import DemoConfig, validate_return_url
+from .demo.engine import make_demo_engine
+from .demo.env import build_env
+from .demo.launcher import PopenSpawner
+from .demo.routes import build_demo_router, build_real_router
+from .demo.samples import SampleSupervisor
+from .demo.supervisor import DemoSupervisor
 from .events import Event
 from .hub import WEB_NICK, Hub
 from .listeners import IrcServer, start_syslog, start_telnet
+from .mute.models import MutesNotMigrated
+from .mute.routes import build_router as build_mute_router
+from .mute.schema import register_migrations as register_mute_migrations
+from .mute.store import MuteStore
 from .parsers import irc_to_event, parse_syslog, telnet_to_event
 from .parsers.formats import FORMAT_NAMES
 from .services.access import AccessControl, OperatorVerdict, is_loopback, parse_allowed_hosts
@@ -132,6 +145,7 @@ def build_registry() -> MigrationRegistry:
     registry = connectors_registry()  # core, services and connectors migrations
     register_discovery_migrations(registry)
     register_approvals_migrations(registry)
+    register_mute_migrations(registry)
     return registry
 
 
@@ -180,6 +194,20 @@ def _wire_store(hub: Hub | None, store: Store | None) -> tuple[Hub, Store, bool]
     return hub, store, owned
 
 
+def _wire_mutes(hub: Hub, registry: ServiceRegistry, store: Store) -> MuteStore | None:
+    """Load the mute set and connect the gate, the stats skip and the status fields to it."""
+    try:
+        mutes = MuteStore.load(store)
+    except MutesNotMigrated:
+        log.warning("the store has no mute migration: muting is off")  # fails open: events are kept
+        return None
+    mutes.attach(registry)
+    hub.gate = mutes.gate
+    registry.set_mute_check(mutes.mutes.is_muted)
+    registry.set_mute_view(mutes.mutes.view)
+    return mutes
+
+
 def _is_admin() -> bool:
     """Whether the hub runs with administrator rights. Only used to explain a ``limited`` scan; never elevates."""
     try:
@@ -191,14 +219,17 @@ def _is_admin() -> bool:
         return False
 
 
-def _build_discovery(registry: ServiceRegistry, store: Store, hub: Hub) -> DiscoveryService:
-    """Build discovery. Nothing here starts a scan, a task or a thread (R1.1)."""
+def _build_discovery(registry: ServiceRegistry, store: Store, hub: Hub,
+                     samples: SampleSupervisor | None = None) -> DiscoveryService:
+    """Build discovery. Nothing here starts a scan, a task or a thread (R1.1).
+    The demo hub passes its sample supervisor: it loads the demo catalog and scans the sample apps, not this machine."""
     known_formats = frozenset(FORMAT_NAMES)
-    load = load_catalog(known_formats)
+    load = load_catalog(known_formats) if samples is None else load_catalog(known_formats, resource="demo_apps.json")
     os_name = os_name_from_platform(sys.platform)
     system_root = {k: v for k, v in os.environ.items() if k.upper() == "SYSTEMROOT"}
     manager = ScanManager(
-        load=load, engine=run_scan_sync, runner=SubprocessRunner(os_name or "linux", system_root),
+        load=load, engine=run_scan_sync if samples is None else make_demo_engine(samples.procs),
+        runner=SubprocessRunner(os_name or "linux", system_root),
         procfs=LinuxProcFs(), fs=OsFsProbe(), store=store, registry=registry, known_formats=known_formats,
         now=hub.now, os_name=os_name, is_admin=_is_admin(), own_pid=os.getpid(), env=dict(os.environ))
     acceptor = Acceptor(manager, RegistrySink(registry), registry, store, known_formats)
@@ -206,7 +237,8 @@ def _build_discovery(registry: ServiceRegistry, store: Store, hub: Hub) -> Disco
 
 
 def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
-               store: Store | None = None, enforce_access: bool | None = None) -> FastAPI:
+               store: Store | None = None, enforce_access: bool | None = None,
+               demo: DemoConfig | None = None) -> FastAPI:
     # R7.5: an explicit value wins; None means off for an injected hub and on for a hub this call builds.
     effective = enforce_access if enforce_access is not None else hub is None
     hub_arg, store_arg = hub, store
@@ -216,12 +248,15 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
                     "enforce_access=True to keep enforcement on")
     hub, store, owns_store = _wire_store(hub, store)
     hub.enforce_access = effective
+    if demo is not None:
+        hub.webhook_url = None                 # the demo never calls out, whatever the environment says (R4.2)
     bind = os.environ.get("CHIMERICMESH_BIND", "127.0.0.1")
     if not is_loopback(bind):
         log.warning("CHIMERICMESH_BIND=%s is not a loopback address: the dashboard and the REST API "
                     "are reachable from other machines", bind)
     registry = ServiceRegistry.load(store, state=hub, protected=_protected_dirs(store), clock=hub.now)
     hub.tagger = registry.tag
+    mutes = _wire_mutes(hub, registry, store)
     access = _build_access(effective, hub, store)
     hub.access = access if effective else None
     reduce_limiter = ReduceAuditLimiter(store.audit, now=hub.now)
@@ -229,7 +264,15 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
     irc = IrcServer(hub)
     submit = make_submit(hub.ingest)
     manager = ConnectorManager(registry, store, submit)
-    discovery = _build_discovery(registry, store, hub)
+    samples: SampleSupervisor | None = None
+    demo_supervisor: DemoSupervisor | None = None
+    if demo is not None:
+        samples = SampleSupervisor(demo.spawner or PopenSpawner(), demo.ports, build_env(os.environ, demo.home, demo.ports),
+                                   demo.home)
+    else:
+        demo_supervisor = DemoSupervisor(PopenSpawner())
+    discovery = _build_discovery(registry, store, hub, samples)
+    demo_tasks: list[asyncio.Task] = []
 
     async def announce(text: str) -> None:
         await hub.say(hub.irc_channel, text)
@@ -277,7 +320,15 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
                 await approvals.start()
             # Tailers are not sockets: they start whether or not the listeners do.
             await manager.start()
+            if samples is not None:
+                await asyncio.to_thread(samples.start)
+                demo_tasks.append(asyncio.create_task(run_demo_agent(hub, poll=demo.agent_poll), name="demo-agent"))
+                app.state.demo_agent = demo_tasks[0]
         except BaseException:
+            for task in demo_tasks:
+                task.cancel()
+            if samples is not None:
+                await asyncio.to_thread(samples.stop)
             agent.aclose()
             for close in closers:
                 close()
@@ -305,6 +356,16 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
         for close in closers:
             close()
         await discovery.manager.aclose(min(0.2, remaining()))     # a running scan stops before the connector steps
+        for task in demo_tasks:
+            task.cancel()
+        if samples is not None:
+            await asyncio.to_thread(samples.stop)                 # the demo's sample apps end before the connector manager
+        shown = getattr(app.state, "demo_supervisor", None)
+        if shown is not None:
+            try:
+                await asyncio.wait_for(shown.aclose(), min(3.5, remaining()))
+            except Exception:  # includes the timeout: the child still ends, its standard input is closed first
+                log.error("the demo did not stop cleanly at shutdown")
         if approvals is not None:
             await approvals.aclose(min(1.0, remaining()))         # the sweep, then in-flight units
         if syslog_tcp is not None:
@@ -323,6 +384,7 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
     app.state.hub = hub
     app.state.store = store
     app.state.services = registry
+    app.state.mutes = mutes
     app.state.access = access
     app.state.reduce_limiter = reduce_limiter
     app.state.connectors = manager
@@ -330,6 +392,10 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
     app.state.approvals = approvals
     app.state.agent = agent
     app.state.syslog_tcp = None
+    app.state.demo = demo
+    app.state.demo_supervisor = demo_supervisor
+    app.state.samples = samples
+    app.state.demo_agent = None
 
     @app.exception_handler(StoreError)
     async def store_unavailable(request: Request, exc: StoreError):
@@ -353,10 +419,13 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
     app.add_middleware(HostGuard, access=access)
     app.include_router(build_router(registry, access, require_admin))
     app.include_router(build_discovery_router(discovery, require_admin))
+    if mutes is not None:
+        app.include_router(build_mute_router(mutes, require_admin))
     if approvals is not None:
         app.include_router(build_approvals_router(approvals, access, require_admin))
         register_approvals_errors(app)
     app.include_router(build_agent_router(agent))
+    app.include_router(build_demo_router(demo) if demo is not None else build_real_router())
     stream_gate = StreamGate(lease_grace=10.0)  # the live-log slots (dashboard R5.3); lease_grace is set here only
     app.state.stream_gate = stream_gate
     app.include_router(build_stream_router(
@@ -373,8 +442,11 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
         # What the page needs to lock its controls and fill its forms. Read-only; never the token itself.
         enforcing = bool(access.enforce)
         token_path = access.token_path if enforcing else None
-        return {"enforce_access": enforcing, "token_file": None if token_path is None else str(token_path),
-                "formats": list(FORMAT_NAMES), "protocols": list(KNOWN_PROTOCOLS)}
+        body = {"enforce_access": enforcing, "token_file": None if token_path is None else str(token_path),
+                "formats": list(FORMAT_NAMES), "protocols": list(KNOWN_PROTOCOLS), "version": __version__}
+        if demo is not None:
+            body.update(demo=True, return_url=validate_return_url(demo.return_url))
+        return body
 
     @app.get("/api/stats")
     async def stats():
@@ -402,6 +474,8 @@ def create_app(hub: Hub | None = None, start_listeners: bool = True, *,
         if event is None:
             raise HTTPException(422, "line produced no event")
         tagged = await hub.ingest(event)
+        if tagged.id == 0:  # dropped by Mute: not stored, not counted (an ingested event always has an id)
+            return {**tagged.to_dict(), "muted": True}
         return tagged.to_dict()
 
     @app.get("/api/incidents")

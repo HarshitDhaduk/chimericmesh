@@ -10,7 +10,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[2] / "src" / "chimericmesh"
 
 # Listed explicitly: a new file that spawns a process fails this test.
-ALLOWED_FILES = {"fsperms.py", "discovery/runner.py"}
+ALLOWED_FILES = {"fsperms.py", "discovery/runner.py", "demo/launcher.py"}
 
 _OS_SPAWN = re.compile(r"^(system|popen|spawn\w*|exec\w*|posix_spawn\w*|startfile|fork\w*)$")
 _ASYNCIO_SPAWN = {"create_subprocess_exec", "create_subprocess_shell"}

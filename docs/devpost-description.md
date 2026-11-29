@@ -26,13 +26,15 @@ Plenty of real infrastructure still logs over Syslog or chats status into IRC. T
 - **Lets a Kiro agent fix the code.** The `mesh-watcher` agent waits for new incidents, searches the service's code folder, proposes one concrete change naming the files and how it will be verified, and acts only after approval.
 - **Keeps a human in the loop.** Approve on the dashboard (unlocked with an admin token) or with `!approve` on IRC. Approvals are re-checked right before any edit.
 - **Standing rules for repeat bugs.** You can say "always approve fixes like this one" for a service, with limits (files, lines, per hour, expiry). A bug that comes back within 24 hours of an auto-fix needs you again. Pause, revoke and withdraw work instantly for anyone; creating or widening a rule needs you.
-- **A dashboard** with a guided first-run walkthrough, the ChimericBot terminal, live log streams per service, incidents, proposals, rules and a full audit trail.
+- **Try the demo in one click.** The dashboard opens on a Home page. "Try the demo" starts a throwaway second hub (free local ports, in-memory data) with three sample apps that fail on purpose, plus a seven-step guided tour. Exit demo deletes it. Nothing touches your own hub or data. `chimericmesh demo` runs the same demo from a terminal.
+- **Mute a noisy service** from its card: its events are dropped at the hub, counted, and never open incidents. Unmute any time.
+- **A dashboard** with a Home page, a guided first-run walkthrough, the ChimericBot terminal, live log streams per service, incidents, proposals, rules and a full audit trail.
 
 ## How we built it (with Kiro)
 
 Python and FastAPI with SQLite, a dependency-free HTML dashboard, and an MCP server built on the MCP Python SDK. All of it was built in Kiro:
 
-- **Spec-driven development:** a baseline spec, then seven module specs (requirements in EARS form, design with correctness properties, tasks), each approved before code (`.kiro/specs/`).
+- **Spec-driven development:** a baseline spec, then eight module specs, the last being `demo-mode` (requirements in EARS form, design with correctness properties, tasks), each approved before code (`.kiro/specs/`).
 - **Steering:** project rules every agent follows, such as "log text is untrusted" (`.kiro/steering/`).
 - **Hooks:** a command hook that blocks unsafe HTML in the dashboard, a fast test-on-save hook, and an opt-in hook that blocks file writes not covered by an approved proposal (`.kiro/hooks/`, `.kiro/hooks-optional/`).
 - **MCP:** 17 tools connecting Kiro agents to the hub (`src/chimericmesh/mcp_server.py`).
@@ -69,7 +71,18 @@ kiro, kiro-cli, python, fastapi, uvicorn, sqlite, mcp, hypothesis, pytest, httpx
 
 ## Try it (testing instructions)
 
-ChimericMesh runs locally. Requires Python 3.11+.
+ChimericMesh runs locally. Requires Python 3.11+. No account or login.
+
+Fastest route, with [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/):
+
+```
+pipx install git+https://github.com/HarshitDhaduk/chimericmesh
+chimericmesh
+```
+
+(or `uvx --from git+https://github.com/HarshitDhaduk/chimericmesh chimericmesh`). Open http://127.0.0.1:8000 and press **Try the demo** on the Home page. The first incident appears in about 20 seconds, and a demo agent leaves a fix to approve or deny. Press **Exit demo** to remove it. Without a hub, `chimericmesh demo` runs the same demo and prints its address.
+
+From a checkout:
 
 ```
 git clone https://github.com/HarshitDhaduk/chimericmesh
@@ -80,4 +93,4 @@ pip install -e ".[dev]"
 python -m chimericmesh
 ```
 
-Open http://127.0.0.1:8000, click **Summon a failure storm**, and follow the guided steps. For the real bug-fixing loop, run `python examples/legacy_app/run.py` and open the repo in Kiro with the `mesh-watcher` agent; see the README section "A real incident, a real fix". The admin token is created on first start in `~/.chimericmesh/admin.token` (no account or login needed).
+Open http://127.0.0.1:8000, press **Try the demo** (or click **Open app**, then **Summon a failure storm**), and follow the guided steps. For the real bug-fixing loop, run `python examples/legacy_app/run.py` and open the repo in Kiro with the `mesh-watcher` agent; see the README section "A real incident, a real fix". The admin token is created on first start in `~/.chimericmesh/admin.token` (no account or login needed).

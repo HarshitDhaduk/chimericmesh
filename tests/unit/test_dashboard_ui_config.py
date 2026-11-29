@@ -38,7 +38,7 @@ def test_off_by_default_for_a_bare_hub():
     r = call(app)
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"enforce_access", "token_file", "formats", "protocols"}
+    assert set(body) == {"enforce_access", "token_file", "formats", "protocols", "version"}
     assert body["enforce_access"] is False and body["token_file"] is None
     assert body["formats"] == list(FORMAT_NAMES)
     assert body["protocols"] == list(KNOWN_PROTOCOLS)

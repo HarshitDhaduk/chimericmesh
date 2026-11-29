@@ -1,14 +1,29 @@
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
-
 [project]
 name = "chimericmesh"
-version = "0.1.0"
+dynamic = ["version"]            # one place: chimericmesh/__init__.py (see [tool.setuptools.dynamic])
 description = "Legacy protocols (Syslog, IRC, Telnet) stitched to AI agents via MCP"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+authors = [{ name = "Harshit Dhaduk", email = "dhadukharshit@gmail.com" }]
+keywords = ["syslog", "irc", "telnet", "mcp", "incident", "logging", "ai-agents", "kiro"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Logging",
+  "Topic :: System :: Monitoring",
+]
 dependencies = [
   "fastapi>=0.115",
   "uvicorn>=0.30",
@@ -16,17 +31,22 @@ dependencies = [
   "pydantic>=2.7",
   "mcp>=2.0",
 ]
-
 [project.optional-dependencies]
 dev = ["pytest>=8", "hypothesis>=6.100"]
-
+[project.urls]
+Homepage = "https://github.com/HarshitDhaduk/chimericmesh"
+Repository = "https://github.com/HarshitDhaduk/chimericmesh"
+Issues = "https://github.com/HarshitDhaduk/chimericmesh/issues"
+[project.scripts]
+chimericmesh = "chimericmesh.__main__:main"
+[tool.setuptools.dynamic]
+version = { attr = "chimericmesh.__version__" }
 [tool.setuptools.packages.find]
 where = ["src"]
-
 [tool.setuptools.package-data]
 chimericmesh = ["web/*.html", "catalog/*.json"]
-
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-markers = ["slow: benchmark tests (skip with CHIMERICMESH_SKIP_BENCH=1)"]
+# slow: benchmark tests and the packaging tests that build a wheel (skip with CHIMERICMESH_SKIP_BENCH=1)
+markers = ["slow: benchmark tests and wheel-building tests (skip with CHIMERICMESH_SKIP_BENCH=1)"]

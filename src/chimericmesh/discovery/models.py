@@ -97,16 +97,22 @@ class Suggestion:
     evidence: Evidence
     candidates: tuple[CandidatePath, ...]
     fingerprint: str
+    network_only: bool = False          # events arrive over the network: accept with no log paths (demo apps)
+    protocols: tuple[str, ...] = ()
+    app_names: tuple[str, ...] = ()
 
     def to_dict(self, *, state: str, service_id: str | None) -> dict:
         # No code_folder here, ever (O16): discovery never proposes a code folder.
-        return {
+        out = {
             "suggestion_id": self.suggestion_id, "app_id": self.app_id, "name": self.name,
             "protocol_label": self.protocol_label, "confidence": self.confidence,
             "evidence": self.evidence.to_dict(),
             "candidate_log_paths": [c.to_dict() for c in self.candidates],
             "state": state, "service_id": service_id,
         }
+        if self.network_only:           # a real suggestion keeps its exact key set
+            out.update(network_only=True, protocols=list(self.protocols), app_names=list(self.app_names))
+        return out
 
 
 @dataclass(slots=True)
@@ -121,19 +127,26 @@ class Scan:
     reason: str
     failed_tools: tuple[str, ...] = ()
     suggestions: tuple[Suggestion, ...] = ()
+    processes_seen: int = 0     # how much the scan looked at: counts only, never names (R2.7)
+    listeners_seen: int = 0
+    demo: bool = False          # the demo scan engine produced this scan, not the OS scan
     accepted: dict[str, str] = field(default_factory=dict)
     accepting: set[str] = field(default_factory=set)
 
     def to_dict(self) -> dict:
-        return {
+        out = {
             "id": self.id, "state": self.state, "started_at": self.started_at,
             "finished_at": self.finished_at, "limited": self.limited, "os": self.os,
             "reason": self.reason, "failed_tools": list(self.failed_tools),
+            "processes_seen": self.processes_seen, "listeners_seen": self.listeners_seen,
             "suggestions": [
                 s.to_dict(state="accepted" if s.suggestion_id in self.accepted else "new",
                           service_id=self.accepted.get(s.suggestion_id))
                 for s in self.suggestions],
         }
+        if self.demo:
+            out["demo"] = True        # only the demo scan engine sets it; a real scan keeps its exact key set
+        return out
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,3 +168,6 @@ class ScanOutcome:
     reason: str
     failed_tools: tuple[str, ...]
     suggestions: tuple[Suggestion, ...]
+    processes_seen: int = 0
+    listeners_seen: int = 0
+    demo: bool = False
