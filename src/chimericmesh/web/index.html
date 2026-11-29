@@ -24,6 +24,8 @@
     padding: 24px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--line); }
   h1 { margin: 0; font-size: 1.4rem; letter-spacing: .08em; }
   h1 span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
+  .logo { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: .08em; white-space: nowrap; } /* the app header and Home share it */
+  .logo span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
   .tag { color: var(--dim); font-size: .85rem; }
   button { font: inherit; color: var(--bg); background: var(--ember); border: 0; padding: 10px 16px;
     border-radius: 4px; cursor: pointer; font-weight: 700; }
@@ -259,8 +261,7 @@ button.tag { font-size: .75rem; }
   .hm-top { position: sticky; top: 0; z-index: 12; background: rgba(11,10,16,.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
   body[data-demo="on"] .hm-top { position: static; }
   .hm-top-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
-  .hm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .08em; }
-  .hm-word span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
+  .hm-brand { font-size: 1.25rem; }
   .hm-links { display: flex; align-items: center; gap: 8px; }
   .hm-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 4px 4px 4px 14px; border: 1px solid var(--ghost); border-radius: 6px; color: var(--ghost); background: rgba(124,255,178,.08); }
   .hm-notice[hidden] { display: none; }
@@ -389,7 +390,7 @@ button.tag { font-size: .75rem; }
 </div><!-- /demoBanner -->
 <header>
   <div>
-    <h1><span>CHIMERIC</span>MESH <span class="pulse" aria-hidden="true">☠</span></h1>
+    <h1 class="logo"><span>CHIMERIC</span>MESH <span class="pulse" aria-hidden="true">☠</span></h1>
     <div class="tag">Syslog · IRC · Telnet, stitched to AI agents through MCP</div>
   </div>
   <nav aria-label="Views">
@@ -421,7 +422,7 @@ button.tag { font-size: .75rem; }
 <main id="main" tabindex="-1">
   <div id="view-home" data-view="home" class="hm">
     <div class="hm-top"><div class="hm-wrap hm-top-in">
-      <p class="hm-brand"><svg class="ghost-mini" aria-hidden="true" focusable="false"><use href="#ghost"/></svg><span class="hm-word"><span>CHIMERIC</span>MESH</span></p>
+      <p class="hm-brand logo"><span>CHIMERIC</span>MESH <span class="pulse" aria-hidden="true">☠</span></p>
       <nav aria-label="Home sections" class="hm-links">
         <button class="ghost hm-opt" type="button" data-scroll="how-h">How it works</button>
         <button class="ghost hm-opt" type="button" data-scroll="install-h">Install</button>
