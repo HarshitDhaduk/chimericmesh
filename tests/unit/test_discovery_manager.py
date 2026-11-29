@@ -44,13 +44,14 @@ class Clock:
 class Env:
     """A manager plus fakes. ``engine`` records its calls and the thread it ran on."""
 
-    def __init__(self, *, load=LOAD, os_name="linux", engine=None, sources=(), scan_timeout=40.0):
+    def __init__(self, *, load=LOAD, os_name="linux", engine=None, sources=(), scan_timeout=40.0, services=()):
         self.store = Store.open(MEMORY, registry=discovery_registry())
         self.clock = Clock()
         self.calls: list[tuple] = []
         self.threads: list[str] = []
         self.release = threading.Event()
-        self.registry = SimpleNamespace(log_sources=lambda: list(sources))
+        self.registry = SimpleNamespace(log_sources=lambda: list(sources),
+                                        list=lambda: [SimpleNamespace(id=s) for s in services])
         self.manager = ScanManager(
             load=load, engine=engine or self.default_engine, runner=object(), procfs=object(), fs=object(),
             store=self.store, registry=self.registry, known_formats=FORMATS, now=self.clock, os_name=os_name,
@@ -303,6 +304,18 @@ def test_covered_is_built_from_the_registry_with_path_key():
         assert inputs.covered == {path_key("/var/log/Nginx/access.log", "linux"): "svc1"}
         assert inputs.os_name == "linux" and inputs.is_admin is False and inputs.own_pid == 4242
         assert dict(inputs.env) == {"HOME": "/h"} and inputs.known_formats == FORMATS
+    finally:
+        e.close()
+
+
+def test_the_ids_of_existing_services_are_passed_to_the_engine():
+    e = Env(services=("orders-api", "nginx"))
+    try:
+        async def go():
+            scan = await e.manager.start(actor="a")
+            await wait_done(e.manager, scan.id)
+        asyncio.run(go())
+        assert e.calls[0][0].service_ids == frozenset({"orders-api", "nginx"})
     finally:
         e.close()
 

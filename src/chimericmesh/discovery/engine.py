@@ -27,6 +27,7 @@ def run_scan_sync(inputs: ScanInputs, runner: CommandRunner, procfs: ProcFs, fs:
         return ScanOutcome("failed", True, f"no scan tool could run: {names}", snapshot.failed_tools, ())
     result = build_suggestions(inputs.catalog, snapshot, inputs.os_name, env=inputs.env, fs=fs,
                                covered=inputs.covered, dismissed=inputs.dismissed, next_id=next_id,
+                               service_ids=inputs.service_ids,
                                deadline=deadline, cancel=cancel, clock=clock)
     reasons: list[str] = []
     if snapshot.failed_tools:

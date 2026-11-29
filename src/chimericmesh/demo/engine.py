@@ -48,6 +48,7 @@ def run_demo_scan_sync(inputs: ScanInputs, runner: "CommandRunner", procfs: "Pro
     snapshot = Snapshot(procs=entries, listeners=(), limited=False, failed_tools=(), usable=True)
     result = build_suggestions(inputs.catalog, snapshot, inputs.os_name, env=inputs.env, fs=fs,
                                covered=inputs.covered, dismissed=inputs.dismissed, next_id=next_id,
+                               service_ids=inputs.service_ids,
                                deadline=clock() + SCAN_TOTAL_SECONDS, cancel=cancel, clock=clock)
     return ScanOutcome("done", result.limited, result.reason, (), result.suggestions,
                        processes_seen=len(entries), listeners_seen=0, demo=True)

@@ -113,7 +113,8 @@ class ScanManager:
             covered = {path_key(src.path, self._os_name): src.service_id for src in self._registry.log_sources()}
             inputs = ScanInputs(os_name=self._os_name, is_admin=self._is_admin, own_pid=self._own_pid,
                                 env=dict(self._env), catalog=self._load.catalog, covered=covered,
-                                dismissed=dismissed, known_formats=self._known_formats)
+                                dismissed=dismissed, known_formats=self._known_formats,
+                                service_ids=frozenset(svc.id for svc in self._registry.list()))
             task = asyncio.create_task(self._run(scan, inputs, actor, cancel))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
