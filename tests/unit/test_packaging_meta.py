@@ -10,7 +10,7 @@ REPO = "https://github.com/HarshitDhaduk/chimericmesh"
 def test_version_has_one_source_and_is_0_2_0():
     assert "version" in PROJECT.get("dynamic", []) and "version" not in PROJECT
     assert CFG["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "chimericmesh.__version__"}
-    assert chimericmesh.__version__ == "0.2.1"
+    assert chimericmesh.__version__ == "0.2.2"
 def test_installed_metadata_agrees_with_the_package_when_installed():
     from importlib import metadata
     try:
