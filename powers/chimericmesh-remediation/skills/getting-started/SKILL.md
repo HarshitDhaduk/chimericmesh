@@ -9,13 +9,12 @@ ChimericMesh turns Syslog, IRC and Telnet traffic into incidents and exposes the
 
 ## Onboarding
 
-1. From the repository root, install and start the hub:
+1. Install and start the hub (`pipx install chimericmesh`, or `uvx chimericmesh` without installing; from a checkout, `pip install -e .` then `python -m chimericmesh`):
    ```
-   pip install -e .
-   python -m chimericmesh
+   chimericmesh
    ```
 2. Default ports (all bound to 127.0.0.1): HTTP and dashboard 8000, Syslog/UDP 5514, IRC 6667, Telnet 2323.
-3. The MCP server (`python -m chimericmesh.mcp_server`) talks REST to the hub at `CHIMERICMESH_URL` (default `http://127.0.0.1:8000`). The power's `mcp.json` sets `PYTHONPATH=src`, so run Kiro with the repository root as the working directory, or rely on the `pip install -e .` above.
+3. The MCP server (`uvx chimericmesh mcp`, as set in the power's `mcp.json`; `chimericmesh mcp` when installed with pipx) talks REST to the hub at `CHIMERICMESH_URL` (default `http://127.0.0.1:8000`). The power needs `uv` on the PATH for `uvx`. In a checkout the workspace `.kiro/settings/mcp.json` runs `python -m chimericmesh.mcp_server` instead.
 4. Join `#ops` on IRC (`/server 127.0.0.1 6667`, `/join #ops`) to see announcements and to approve proposals.
 
 ## Tool catalogue

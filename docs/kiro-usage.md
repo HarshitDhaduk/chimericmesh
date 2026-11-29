@@ -76,7 +76,7 @@ Not claimed: we cannot show that Kiro's built-in task runner executed the `tasks
 
 ## MCP
 
-`src/chimericmesh/mcp_server.py` exposes the hub as MCP tools using the MCP SDK v2 (`mcp.server.mcpserver.MCPServer`). The baseline tools cover incidents, proposals and resolving (`list_incidents`, `propose_remediation`, `resolve_incident` and others). The agent-loop module added `list_services`, `service_events`, `explain_log_window`, `verify_proposal` and `wait_for_work`. The server is configured in `.kiro/settings/mcp.json` and inline in both agent profiles. No tool takes the admin token, and there is no tool that creates or widens an approval rule.
+`src/chimericmesh/mcp_server.py` exposes the hub as MCP tools using the MCP SDK v2 (`mcp.server.mcpserver.MCPServer`). The baseline tools cover incidents, proposals and resolving (`list_incidents`, `propose_remediation`, `resolve_incident` and others). The agent-loop module added `list_services`, `service_events`, `explain_log_window`, `verify_proposal` and `wait_for_work`. The server is configured in `.kiro/settings/mcp.json` and both agent profiles use that server through `includeMcpJson` (they define none inline). No tool takes the admin token, and there is no tool that creates or widens an approval rule.
 
 ## Property-based testing
 
