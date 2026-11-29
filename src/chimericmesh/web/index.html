@@ -233,6 +233,7 @@ button.tag { font-size: .75rem; }
 
   /* ==== Home (demo-mode task 16) ==== */
   .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* read by screen readers, not shown */
   .ghost-mini { width: 26px; height: 29px; flex: none; color: var(--ghost); }
   .ghost-mid { width: 44px; height: 50px; flex: none; color: var(--ghost); }
   .ghost-big { width: 84px; height: 94px; color: var(--ghost); }
@@ -518,7 +519,7 @@ button.tag { font-size: .75rem; }
           <div class="hm-cmd hm-mcp"><pre id="homeMcp"></pre><button class="ghost small" type="button" id="copyMcp" aria-label="Copy the Kiro MCP settings">Copy</button></div>
         </div>
       </div>
-      <p id="homeCopyMsg" class="hm-status" role="status" aria-live="polite"></p>
+      <p id="homeCopyMsg" class="vh" role="status" aria-live="polite"></p>
     </div></section>
     <section class="hm-sec hm-close" aria-labelledby="close-h"><div class="hm-wrap">
       <svg class="ghost-big" aria-hidden="true" focusable="false"><use href="#ghost"/></svg>
@@ -672,7 +673,7 @@ button.tag { font-size: .75rem; }
         <summary>Kiro permissions (optional, for hands-off edits)</summary>
         <p>ChimericMesh never writes this file; paste it yourself.</p>
         <p class="meta">The text has two sections: prompt mode (Kiro asks before each change) and autonomous mode.</p>
-        <div class="actions"><button class="ghost small" type="button" id="permCopy">Copy</button></div>
+        <div class="actions"><button class="ghost small" type="button" id="permCopy">Copy</button><span id="permCopyMsg" class="vh" role="status" aria-live="polite"></span></div>
         <pre id="permText" class="sample"></pre>
         <div class="meta" id="permMsg" role="status" aria-live="polite"></div>
       </details>
@@ -1163,6 +1164,7 @@ function muteToast(kind, name) {
 // no browser global, no request, no storage, no clock (the caller passes `now`).
 const DEMO_POLL_MS = 500;
 const DEMO_TIMEOUT_MS = 20000;
+const COPY_RESET_MS = 2000; // a Copy button says Copied or Copy failed for this long, then Copy again
 const NOTICE_HIDE_MS = 8000; // the Home notice hides itself after this long, unless the pointer or the focus is on it
 // The page holds no literal address, so the "no external origin" test stays strict: schemes are joined here.
 const SCHEME_HTTP = 'http' + '://';
@@ -1179,8 +1181,8 @@ const HOME_COPY = {
   ready: 'The demo is ready. Opening it...',
   timeout: 'The demo took more than 20 seconds to start. Nothing on your machine was changed.',
   closed: 'Demo closed. Your data was not touched.',
-  copied: 'Copied.',
-  copyManual: 'Selected. Press Ctrl+C to copy.',
+  copied: 'Copied to the clipboard.',
+  copyManual: 'Copy failed. The text is selected: press Ctrl+C to copy it.',
   stripEmpty: 'Nothing has arrived yet. Point a Syslog sender at this hub, or try the demo.',
   stripQuiet: 'Quiet right now. The ghost is watching.',
   hintWait: 'Waiting for the sample apps to fail. The first incident shows up in about 20 seconds.',
@@ -1189,6 +1191,8 @@ const HOME_COPY = {
   running: 'A demo is still running on this computer.',
   exiting: 'Closing the demo...',
 };
+// A Copy button's own label after a try (ok or not), and the sentence the hidden live region says.
+function copyFeedback(ok) { return ok ? { label: 'Copied', say: HOME_COPY.copied } : { label: 'Copy failed', say: HOME_COPY.copyManual }; }
 function countOf(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; }
 function groupDigits(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 // prev {state, since}, status: the hub's answer {state, reason?} or null. Success beats the clock; 20 s ends a wait.
@@ -2753,16 +2757,7 @@ function copyPermissions() {
   const pre = $('permText');
   const text = pre.textContent;
   if (!text) return;
-  const fallback = () => {
-    const range = document.createRange();
-    range.selectNodeContents(pre);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    $('permMsg').textContent = 'Could not copy: the text is selected, press Ctrl+C';
-  };
-  try { navigator.clipboard.writeText(text).then(() => { $('permMsg').textContent = 'Copied'; }, fallback); }
-  catch (e) { fallback(); }
+  copyText(text, pre, $('permCopy'), $('permCopyMsg')); // the same Copied / Copy failed pattern as Home
 }
 
 /* ---------- live log (SSE) ---------- */
@@ -3647,12 +3642,18 @@ function renderDemoBanner() {
   const open = STATE.navInc.filter((i) => !i.resolved).length;
   $('demoHint').textContent = demoHint(open, STATE.navProp.length);
 }
-// Copy with the clipboard when the browser allows it; else select the text so Ctrl+C works.
-async function copyText(text, node, msg) {
+// Copy with the clipboard when the browser allows it; else select the text so Ctrl+C works. The button itself
+// says Copied or Copy failed for COPY_RESET_MS; `live` (a visually hidden status region) says the same out loud.
+const copyTimers = new WeakMap();
+async function copyText(text, node, button, live) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
   if (!ok) { const sel = window.getSelection(); if (sel) sel.selectAllChildren(node); }
-  msg.textContent = ok ? HOME_COPY.copied : HOME_COPY.copyManual;
+  const f = copyFeedback(ok);
+  button.textContent = f.label;
+  live.textContent = f.say;
+  clearTimeout(copyTimers.get(button));
+  copyTimers.set(button, setTimeout(() => { button.textContent = 'Copy'; live.textContent = ''; }, COPY_RESET_MS));
 }
 const HOME_GO = { overview: '#/overview', discovery: '#/discovery', services: '#/services' };
 function wireHome() {
@@ -3666,10 +3667,11 @@ function wireHome() {
   for (const c of HOME_INSTALL) {
     const node = document.querySelector(`[data-cmd="${c.id}"]`);
     node.textContent = c.cmd;
-    document.querySelector(`[data-copy="${c.id}"]`).onclick = () => copyText(c.cmd, node, msg);
+    const btn = document.querySelector(`[data-copy="${c.id}"]`);
+    btn.onclick = () => copyText(c.cmd, node, btn, msg);
   }
   $('homeMcp').textContent = HOME_MCP;
-  $('copyMcp').onclick = () => copyText(HOME_MCP, $('homeMcp'), msg);
+  $('copyMcp').onclick = () => copyText(HOME_MCP, $('homeMcp'), $('copyMcp'), msg);
 }
 ENTER.home = () => renderHome();
 
