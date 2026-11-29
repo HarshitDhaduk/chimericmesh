@@ -3630,13 +3630,18 @@ function tourHighlight(targets) {
   }
   return first;
 }
+function tourScroll(node) { node.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); }
+let tourScrollNext = false; // set by a route change: the next time a target shows up, scroll it into view once
 function tourMarks() { return STATE.demo === true && STATE.tour.open ? tourTargets(tourState(STATE.tour).step, STATE.route.view) : []; }
-// The scheduler's pass: a target drawn after the step began (an app's Mute row) gets its outline; never scrolls.
+// The scheduler's pass: a target drawn after the step began (an app's Mute row) gets its outline. It scrolls only once,
+// right after a route change, so it never pulls the page away from a user who is reading.
 function tourMark() {
   const want = tourMarks();
   const have = Array.from(document.querySelectorAll('.tour-target')).map((n) => n.dataset.tour);
   const shown = want.filter((t) => { const n = document.querySelector(`[data-tour="${t}"]`); return n && n.offsetParent !== null; });
-  if (JSON.stringify(shown) !== JSON.stringify(have)) tourHighlight(want);
+  if (JSON.stringify(shown) === JSON.stringify(have)) return;
+  const first = tourHighlight(want);
+  if (first && tourScrollNext) { tourScrollNext = false; tourScroll(first); }
 }
 function tourRender(focusTitle) {
   const on = STATE.demo === true && STATE.tour.open;
@@ -3652,7 +3657,7 @@ function tourRender(focusTitle) {
   $('tourBack').disabled = lab.backDisabled;
   $('tourNext').textContent = lab.next;
   const first = tourHighlight(tourMarks());
-  if (focusTitle && first) first.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  if (focusTitle && first) { tourScrollNext = false; tourScroll(first); }
   if (focusTitle) $('tourTitle').focus({ preventScroll: true });
 }
 function tourApply(next, focus) {
@@ -3662,7 +3667,7 @@ function tourApply(next, focus) {
   tourRender(focus === true && changed && next.open);
 }
 function tourDispatch(action, focus) { tourApply(tourReduce(STATE.tour, action), focus); }
-function tourRoute(view) { if (STATE.demo === true) tourDispatch({ type: 'route', view }, true); }
+function tourRoute(view) { if (STATE.demo !== true) return; tourScrollNext = true; tourDispatch({ type: 'route', view }, true); }
 function tourStart() {
   if (STATE.demo !== true) { tourRender(false); return; }
   tourApply(tourLoad(), false);

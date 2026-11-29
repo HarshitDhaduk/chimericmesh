@@ -118,7 +118,9 @@ def test_the_scheduler_keeps_the_outline_on_targets_drawn_late():
     sched = ds.strip_comments(ds.section("SCHEDULER"))
     assert re.search(r"id: 'tour-mark', every: 1000, last: 0, view: '\*', run: \(\) => tourMark\(\)", sched)
     body = ds.strip_comments(fns_all()["tourMark"])
-    assert "scrollIntoView" not in body  # the 1 s pass never scrolls the page
+    # the 1 s pass scrolls only once, right after a route change, when the target first shows up
+    assert "tourScrollNext" in body and "tourScrollNext = false" in body
+    assert "tourScrollNext = true" in ds.strip_comments(fns_all()["tourRoute"])
 # ---- labels and storage text -------------------------------------------------------------------------
 def test_labels_count_the_step_and_turn_the_last_next_into_exit_demo():
     assert run_tour("tourLabels({step: 0, open: true})") == {"counter": "Step 1 of 7", "next": "Next", "backDisabled": True, "last": False}
@@ -183,7 +185,7 @@ def test_getting_started_is_hidden_while_the_tour_is_open():
     assert re.search(r"body\.tour-open #guide\s*\{[^}]*display:\s*none", css())
 # ---- behaviour (text of the DOM code) -----------------------------------------------------------------
 def tour_code() -> str:
-    names = ("tourApply", "tourDispatch", "tourRender", "tourRoute", "tourStart", "wireTour", "tourSave", "tourLoad", "tourHighlight", "tourMark", "tourMarks")
+    names = ("tourApply", "tourDispatch", "tourRender", "tourRoute", "tourStart", "wireTour", "tourSave", "tourLoad", "tourHighlight", "tourMark", "tourMarks", "tourScroll")
     f = fns_all()
     return "\n".join(ds.strip_comments(f[n]) for n in names)
 def fns_all() -> dict[str, str]:
@@ -212,7 +214,7 @@ def test_the_page_starts_the_tour_only_for_the_demo_and_follows_every_route():
     assert "tourRoute(" in ds.strip_comments(fns_all()["showRoute"])
     assert "wireTour()" in ds.strip_comments(fns_all()["init"])
 def test_the_highlight_is_removed_before_it_is_placed_and_motion_is_not_forced():
-    body = ds.strip_comments(fns_all()["tourHighlight"]) + ds.strip_comments(fns_all()["tourRender"])
+    body = ds.strip_comments(fns_all()["tourHighlight"]) + ds.strip_comments(fns_all()["tourScroll"])
     assert "classList.remove('tour-target')" in body and "classList.add('tour-target')" in body
     assert "prefers-reduced-motion" in body
 def test_the_self_test_did_not_grow_and_tour_functions_are_not_in_it():
