@@ -151,12 +151,26 @@ def test_a_tcp_app_reconnects_when_the_server_appears_later():
     time.sleep(0.6)
     srv = socket.socket()
     srv.bind(("127.0.0.1", port))
-    srv.listen(1)
-    srv.settimeout(3)
-    conn, _ = srv.accept()
-    conn.settimeout(3)
-    assert conn.recv(100)                                # a line arrives after the late start
-    conn.close()
+    srv.listen(4)
+    srv.settimeout(1)
+    # A connect that was already in flight when the listener appeared can time out on the client side just as
+    # the handshake completes (Windows retries a refused SYN). That connection is accepted and then ends with
+    # no data, and the app connects again. So wait, up to a deadline, for any accepted connection to carry a line.
+    got = b""
+    deadline = time.monotonic() + 15
+    while not got and time.monotonic() < deadline:
+        try:
+            conn, _ = srv.accept()
+        except socket.timeout:
+            continue
+        conn.settimeout(2)
+        try:
+            got = conn.recv(100)
+        except socket.timeout:
+            pass
+        finally:
+            conn.close()
+    assert got                                           # a line arrives after the late start
     srv.close()
     _finish(stop, thread)
 
