@@ -37,4 +37,4 @@ def test_the_notice_container_honours_hidden_and_the_close_button_is_a_44px_targ
     styles = css()
     assert ".hm-notice[hidden] { display: none; }" in styles
     assert ".hm-notice:empty" not in styles
-    assert re.search(r"\.hm \.hm-x \{[^}]*min-width: 44px", styles)
+    assert re.search(r"\.hm button\.hm-x \{[^}]*min-width: 44px[^}]*font-size: 1\.3rem", styles)  # beats .hm button.small
