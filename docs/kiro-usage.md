@@ -1,4 +1,4 @@
-﻿# How we used Kiro
+# How we used Kiro
 
 ChimericMesh is a local hub that listens to old protocols (Syslog over UDP and TCP, Telnet, IRC, plain log files). It turns the traffic into incidents and exposes them to Kiro agents through MCP. Many legacy applications log somewhere nobody looks and cannot be changed to speak a modern API, so an AI agent cannot see them. With ChimericMesh the agent investigates an incident, proposes a code fix, waits for a person to approve it, makes the change, runs the tests and checks that the error rate dropped. The hub never executes a fix. It records the human decision, and the agent does the work under Kiro's own permissions.
 
@@ -15,6 +15,8 @@ Where a claim rests only on a local session and not on a file in the repo, the t
 **Phase 4: test-first builds with reviews.** Each module was built from its `tasks.md`, one commit per task (`feat(store): task 5 ...`), with review rounds after the code. Examples: store (`6187405` to `dfba7df`), connectors (`e97de40` to `4597951`), dashboard (`7cc3d02` to `7b3aa6f`). Each branch was merged only after the user approved the module (for example `de26ca6`, `f90d06f`).
 
 **Phase 5: live runs in Kiro IDE.** The custom agents ran against a real incident from `examples/legacy_app`. The results are in the custom agents section.
+
+**Phase 6: demo mode (V1.1, 28 to 29 Nov).** After V1 a first-time visitor still had to install the project, start a hub and send traffic before seeing anything. We wrote `.kiro/specs/demo-mode/` first (requirements, design and tasks in `4faa4a2`, the user's decisions in `dad947c`), on the branch `feat/demo-mode` in its own worktree. The spec replaces the old first minute of the demo video: instead of a prepared hub, a visitor opens Home and presses "Try the demo" (a throwaway second hub with three sample apps that fail on purpose), and `chimericmesh demo` runs the same thing from a terminal. The same spec covers the `chimericmesh` command, the PyPI packaging, and Mute. `git log` shows the work as one commit per task or sub-task (`feat(demo-mode): ... (task 17)`), with the task list in `tasks.md` ticked as each one landed. The `guard-innerhtml` hook covered the dashboard file for the whole phase.
 
 ## Kiro IDE, CLI, Web, Crew
 
@@ -62,7 +64,7 @@ Each module was built in its own git worktree and branch, so the developer's run
 
 Both were used, in that order. The vibe-coded version worked for a demo and failed on real log files. The spec-driven modules cost writing time up front, and their build logs record decisions as blockers instead of drift.
 
-Evidence: `.kiro/specs/` has eight folders, each with `requirements.md`, `design.md` and `tasks.md`. `legacy-mesh` is the baseline spec for what existed before V1. The other seven are V1 modules: `store`, `services`, `connectors`, `discovery`, `auto-approval`, `agent-loop`, `dashboard`. `docs/v1-capability-map.md` records the binding decisions. Each task ends with a commit, and the dashboard `tasks.md` ends with a success-criteria walk.
+Evidence: `.kiro/specs/` has nine folders, each with `requirements.md`, `design.md` and `tasks.md`. `legacy-mesh` is the baseline spec for what existed before V1. Seven are V1 modules: `store`, `services`, `connectors`, `discovery`, `auto-approval`, `agent-loop`, `dashboard`. The ninth, `demo-mode`, is the V1.1 spec for Home, the guided demo, Mute and the install routes; its design lists the user's decisions D1 to D13 and the only existing tests that may change. `docs/v1-capability-map.md` records the binding decisions. Each task ends with a commit, and the dashboard `tasks.md` ends with a success-criteria walk.
 
 What it changed: when an implementation disagreed with a design, we recorded it as a blocker and decided, instead of drifting. Example: the store's event-id design had a hole (see property tests) and the fix was a documented design change.
 

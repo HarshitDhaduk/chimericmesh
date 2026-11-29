@@ -138,7 +138,7 @@ Rough total: about 28 working hours of agent time, so three days with review gap
   - Manual: full tour on Windows in Edge at 1280 and 390 px with the keyboard only; the three sample incidents appear, discovery accepts the three apps, the demo proposal can be approved, Mute works and the counter rises, Exit demo returns to the real Home and the real data is unchanged.
   - Files: `web/index.html`, `tests/unit/test_dashboard_tour.py`.
   - _Requirements: 7.1, 7.2, 7.4, 7.5_
-- [ ] 18. Docs and the demo script (S)
+- [x] 18. Docs and the demo script (S)
   - README: install routes (done in 7), "Try the demo", Mute, the token path rule (done in 4), `chimericmesh demo`. Update `docs/demo-script.md` and `docs/kiro-usage.md` only where the old first minute is replaced by "Try the demo". Add a README test that every command in the Install block is also in `docs/publishing.md`.
   - Files: `README.md`, `docs/demo-script.md`, `docs/kiro-usage.md`, one test.
   - _Requirements: 2.8, 2.9, 8.2_

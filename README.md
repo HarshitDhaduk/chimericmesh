@@ -39,7 +39,31 @@ chimericmesh --version
 chimericmesh --help           # start | token --rotate | mcp | demo | --version | --help
 ```
 
-`chimericmesh start` is the same as `chimericmesh`. `chimericmesh mcp` runs the MCP server for Kiro (see "MCP for Kiro"). The `demo` subcommand prints "demo is not installed in this build" until the demo mode ships.
+`chimericmesh start` is the same as `chimericmesh`. `chimericmesh mcp` runs the MCP server for Kiro (see "MCP for Kiro"). `chimericmesh demo` runs the guided demo on its own, without your hub (see "Try the demo").
+
+### Try the demo
+
+Open http://127.0.0.1:8000 (the Home page) and press **Try the demo**. Nothing is typed and nothing is installed.
+
+- The hub starts a second, throwaway hub on free loopback ports, with an in-memory database and a temporary home folder, plus three sample apps that fail on purpose (`orders-api`, `spooler`, `mail-bridge`). Their errors arrive over Syslog, Telnet and IRC. The first incident appears in about 20 seconds, and a demo agent leaves a fix under Proposals for you to approve or deny.
+- Your hub, its database, its admin token and its ports are not used. The demo hub is started with an allow-listed environment, so `CHIMERICMESH_DB`, the token file and the webhook URL are never passed on. Approving a demo fix changes nothing outside the demo.
+- A banner marks the demo page. A seven-step guided tour (Overview, an incident, Services, Discovery, a proposal, Mute, Exit demo) walks through it. Skip it at any time and bring it back with **Show tour**.
+- There is no time limit. **Exit demo**, Ctrl+C, closing the real hub, or the real hub dying stops the demo hub and the sample apps and deletes the temporary folder. Exit demo returns you to Home with a note that the demo closed.
+- `chimericmesh demo` runs the same demo from a terminal without the real hub. It prints the demo address and stops on Ctrl+C. It does not open a browser.
+
+If the demo cannot start (no free ports, a child that exits), Home says why and nothing on your machine is changed.
+
+### Mute a service
+
+**Mute** on a service card, on its page or on the Unassigned card drops that service's incoming events at the hub. Muted events are not stored, do not count in the stats, do not open incidents and are not announced. They are counted, and the card shows how many were dropped. Log-file offsets still advance, so unmuting does not replay what was dropped. Existing incidents are not changed and show a "muted" tag.
+
+| Route | Needs the admin token | Does |
+|---|---|---|
+| `PUT /api/services/{id}/mute` | yes | Mute (also `unassigned`). |
+| `DELETE /api/services/{id}/mute` | no | Unmute. |
+| `GET /api/mutes` | no | The muted keys and the dropped counts. |
+
+Mutes are saved in the database and every change goes to the audit log. `/api/ingest` answers a muted event with `id: 0` and `"muted": true`. Muting Unassigned asks for confirmation first.
 
 ### From a checkout (contributors)
 
@@ -253,7 +277,7 @@ The full write-up, with commit evidence for each claim, is in [`docs/kiro-usage.
 
 ## Kiro agent and power
 
-**Custom agent `mesh-responder`** (`.kiro/agents/mesh-responder.json`) runs the human-approved remediation loop. It defines the `chimericmesh` MCP server inline, loads `.kiro/steering/project.md`, and auto-allows only the read-only MCP tools (`list_incidents`, `get_incident`, `find_code_for_incident`, `recent_events`, `list_proposals`, `get_proposal`). `announce_to_irc`, `propose_remediation`, `complete_proposal`, `resolve_incident`, shell and file writes ask for permission. Select it with the agent picker in Kiro IDE, or `/agent` in Kiro CLI, after trusting the workspace. Start the hub first (`python -m chimericmesh`).
+**Custom agent `mesh-responder`** (`.kiro/agents/mesh-responder.json`) runs the human-approved remediation loop. It defines the `chimericmesh` MCP server inline, loads `.kiro/steering/project.md`, and auto-allows only the read-only MCP tools (`list_incidents`, `get_incident`, `find_code_for_incident`, `recent_events`, `list_proposals`, `get_proposal`). `announce_to_irc`, `propose_remediation`, `complete_proposal`, `resolve_incident`, shell and file writes ask for permission. Select it with the agent picker in Kiro IDE, or `/agent` in Kiro CLI, after trusting the workspace. Start the hub first (`chimericmesh`, or `python -m chimericmesh` from a checkout).
 
 **Power `chimericmesh-remediation`** (`powers/chimericmesh-remediation/`) uses the Agent Plugins layout: `plugin.json`, `mcp.json`, and `skills/` (`getting-started`, `remediation-loop`, `triage`). To install it, open the Powers panel, choose Add Custom Power, then Import power from a folder, and select that directory.
 
@@ -264,7 +288,7 @@ The full write-up, with commit evidence for each claim, is in [`docs/kiro-usage.
 
 The custom agent **`mesh-watcher`** (`.kiro/agents/mesh-watcher.json`) keeps one Kiro session running as a watcher. It loops on `wait_for_work`, investigates an incident with the read-only tools, sends one `propose_remediation` per incident with `files` (absolute paths inside the service's code folder), `estimated_lines` and `verification`, and edits code only after the hub reports the proposal as approved and `verify_proposal` answers `ok`. Ids are `p1`, `p2` and so on. The power skill `watch-mode` carries the same loop. The existing `mesh-responder` agent, `.kiro/settings/mcp.json` and the power's own `mcp.json` are unchanged.
 
-Setup: trust the workspace in Kiro (an untrusted workspace does not load the profile or its MCP server), start the hub (`python -m chimericmesh`), register a service with a code folder, and select `mesh-watcher`. Tools added for the loop: `list_services`, `get_service`, `service_events`, `explain_log_window`, `find_code_for_service`, `verify_proposal` and `wait_for_work`. They only read; none takes the admin token.
+Setup: trust the workspace in Kiro (an untrusted workspace does not load the profile or its MCP server), start the hub (`chimericmesh`, or `python -m chimericmesh` from a checkout), register a service with a code folder, and select `mesh-watcher`. Tools added for the loop: `list_services`, `get_service`, `service_events`, `explain_log_window`, `find_code_for_service`, `verify_proposal` and `wait_for_work`. They only read; none takes the admin token.
 
 **Workspace root.** The hub finds the workspace root by walking up from its working directory to the nearest folder that has `.kiro/`; set `CHIMERICMESH_WORKSPACE_ROOT` (an existing absolute directory) to override it. The permissions snippet uses it to write workspace-relative paths. `files` in `verify_proposal` (and in the hook) are absolute paths; a relative path fails verify. `files` in `propose_remediation` are written relative to the service's code folder, as the proposal check of the standing rules requires.
 
@@ -375,7 +399,7 @@ Safety: ChimericMesh never executes a proposed action on any host. It only recor
 
 `examples/legacy_app` is a runnable service with a real bug (see its README). To fix it through the approval loop:
 
-1. Run the hub: `python -m chimericmesh`.
+1. Run the hub: `chimericmesh` (from a checkout: `python -m chimericmesh`).
 2. Run the service: `python examples/legacy_app/run.py`. It sends syslog to the hub.
 3. Open the dashboard and wait for the `network` incident about the upstream timeout.
 4. In Kiro, pick the `mesh-responder` agent and ask it to investigate and propose a fix.
@@ -405,10 +429,12 @@ Security note: IRC nicks are unauthenticated, so `CHIMERICMESH_OPERATORS` is onl
 
 ## Dashboard
 
-The page at `http://127.0.0.1:8000/` is one static file (`src/chimericmesh/web/index.html`, no build step, no outside scripts, fonts or images). Four views, chosen with the buttons at the top (the address keeps the choice: `#/`, `#/services`, `#/discovery`, `#/rules`):
+The page at `http://127.0.0.1:8000/` is one static file (`src/chimericmesh/web/index.html`, no build step, no outside scripts, fonts or images). Five views, chosen with the buttons at the top (the address keeps the choice: `#/home`, `#/overview`, `#/services`, `#/discovery`, `#/rules`). An empty address opens Home every time; nothing is remembered about earlier visits:
+
+- **Home**: what ChimericMesh is, a diagram of how it fits together, a live strip (events seen, open incidents, services), **Try the demo** and **Connect my apps**, and the install commands with a copy button. **Open app** goes to Overview. On a demo page a banner and the guided tour show here too (see "Try the demo").
 
 - **Overview**: the stats, incident cards, proposals, séance log, ChimericBot terminal and guided workflow described above. The proposal cards' Approve and Deny buttons now call `POST /api/proposals/<id>/decide` instead of typing `!approve` into the terminal, so they are locked until you unlock the page. The terminal itself is unchanged.
-- **Services**: a card per service (state, last seen, errors per minute, open incidents, each log source and its status), an add and edit form, and a detail page with the Kiro permissions text, a live log, the service's incidents and its proposals. On a proposal you approved yourself, "Always approve fixes like this" opens a pre-filled rule form and creates the rule only when you confirm.
+- **Services**: a card per service (with **Mute** and **Unmute**, see "Mute a service") (state, last seen, errors per minute, open incidents, each log source and its status), an add and edit form, and a detail page with the Kiro permissions text, a live log, the service's incidents and its proposals. On a proposal you approved yourself, "Always approve fixes like this" opens a pre-filled rule form and creates the rule only when you confirm.
 - **Discovery**: "Discover local apps" runs a scan, lists what it found with the candidate log files, and lets you accept (only the checked paths become log sources) or dismiss each suggestion.
 - **Rules**: the standing approval rules, the Pause all button, per-rule Pause and Revoke, and the audit trail with filters and "Load more". While auto-approval is paused, a banner says so on every view.
 

@@ -30,7 +30,7 @@ Remove-Item dist -Recurse -Force -ErrorAction SilentlyContinue
 python -m build
 ```
 
-This writes `dist/chimericmesh-X.Y.Z-py3-none-any.whl` and `dist/chimericmesh-X.Y.Z.tar.gz`. The wheel must contain `chimericmesh/web/index.html` and `chimericmesh/catalog/legacy_apps.json`; `tests/unit/test_packaging_wheel.py` checks this when `setuptools` and `wheel` are installed.
+This writes `dist/chimericmesh-X.Y.Z-py3-none-any.whl` and `dist/chimericmesh-X.Y.Z.tar.gz`. The wheel must contain `chimericmesh/web/index.html`, `chimericmesh/catalog/legacy_apps.json`, `chimericmesh/catalog/demo_apps.json` and `chimericmesh/demo/apps/orders_api.py`; `tests/unit/test_packaging_wheel.py` checks this when `setuptools` and `wheel` are installed.
 
 ## 4. Check the files
 
@@ -77,6 +77,22 @@ twine upload dist/*
 Type `__token__` as the user name and paste the PyPI token at the password prompt. The token is not stored in the repository, in a `.pypirc` inside it, or in any workflow.
 
 Check the page at https://pypi.org/project/chimericmesh/ and try `pipx install chimericmesh` and `uvx chimericmesh --version`.
+
+### Check every install route
+
+The README "Install" block lists these commands. After a release, run each one in a clean shell (the GitHub routes work once the tag is pushed; the PyPI routes once step 7 is done) and look at the result. `tests/unit/test_packaging_meta.py` fails if a command in the README block is missing from this page.
+
+```powershell
+pipx install git+https://github.com/HarshitDhaduk/chimericmesh
+uvx --from git+https://github.com/HarshitDhaduk/chimericmesh chimericmesh
+pipx install chimericmesh
+uvx chimericmesh
+chimericmesh
+chimericmesh --version
+chimericmesh --help
+```
+
+`chimericmesh` starts the hub and stays in the foreground: stop it with Ctrl+C. Open http://127.0.0.1:8000, press **Try the demo** on Home, and check that the first incident shows up within about a minute and that **Exit demo** returns to Home. `chimericmesh demo` runs the same demo without the hub; it prints its address and stops on Ctrl+C. The demo uses free ports and a temporary folder, so it can run while your own hub is up.
 
 ## 8. Tag the release
 
