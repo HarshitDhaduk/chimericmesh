@@ -200,7 +200,7 @@ button.tag { font-size: .75rem; }
   .scan[hidden] { display: none; }
   footer#hubVersion { padding: 0 clamp(16px, 4vw, 48px) 24px; }
   .scan-bar { width: 35%; height: 100%; border-radius: 3px; background: var(--amber); }
-  @media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s ease-in-out infinite; } .scan-bar { animation: sweep 1.4s ease-in-out infinite; } }
+  @media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s ease-in-out infinite; } .scan-bar { animation: sweep 1.4s ease-in-out infinite; } @keyframes tourpulse { 50% { outline-offset: 7px; } } .tour-target { animation: tourpulse 1.6s ease-in-out 3; } }
   @media (max-width: 480px) {
     header { padding: 16px; gap: 10px; }
     main { padding: 16px 12px 48px; gap: 16px; }
@@ -358,6 +358,18 @@ button.tag { font-size: .75rem; }
     .hm-steps li:hover { transform: translateY(-2px); }
     @media (max-width: 860px) { .fl-link i { animation-name: travel-down; } }
   }
+  #tour { position: fixed; right: 16px; bottom: 16px; z-index: 40; box-sizing: border-box; width: 360px; max-width: calc(100vw - 16px); max-height: 60vh; overflow: auto;
+    display: grid; gap: 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--violet); border-radius: 8px; box-shadow: 0 8px 30px #000a; }
+  #tour h2 { margin: 0; color: var(--ghost); font-size: .95rem; letter-spacing: .06em; }
+  #tour p { margin: 0; overflow-wrap: anywhere; }
+  .tour-head { display: flex; align-items: center; gap: 8px; }
+  .tour-count { color: var(--dim); font-size: .8rem; }
+  .tour-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #tour button { min-height: 44px; min-width: 44px; }
+  body.tour-open { padding-bottom: 240px; }
+  body.tour-open #guide { display: none; }
+  .tour-target { outline: 3px solid var(--amber); outline-offset: 3px; }
+  @media (max-width: 640px) { #tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 52vh; } body.tour-open { padding-bottom: 300px; } }
 </style>
 </head>
 <body data-route="home">
@@ -369,6 +381,7 @@ button.tag { font-size: .75rem; }
     <span>Three sample apps on this computer. All of it is thrown away when you exit.</span>
     <span id="demoHint" class="demo-hint" aria-live="polite"></span>
   </div>
+  <button type="button" id="tourShow" class="ghost" hidden>Show tour</button>
   <button type="button" id="demoExit" data-tour="exit-demo">Exit demo</button>
 </div><!-- /demoBanner -->
 <header>
@@ -537,11 +550,11 @@ button.tag { font-size: .75rem; }
 
   <div class="grid">
     <div class="col left">
-      <section id="incPanel" aria-labelledby="inc-h" tabindex="-1">
+      <section id="incPanel" aria-labelledby="inc-h" tabindex="-1" data-tour="incidents">
         <h2 id="inc-h">Haunted incidents</h2>
         <div id="incidents" aria-live="polite"></div>
       </section>
-      <section id="propPanel" aria-labelledby="prop-h" tabindex="-1">
+      <section id="propPanel" aria-labelledby="prop-h" tabindex="-1" data-tour="proposals">
         <h2 id="prop-h">Proposals</h2>
         <div class="meta" id="propNote"></div>
         <div id="proposals"></div>
@@ -609,7 +622,7 @@ button.tag { font-size: .75rem; }
       </dl>
       <p id="svcHint" class="meta" role="status" hidden></p>
       <p id="svcDropped" class="meta" hidden></p>
-      <div id="svcMute" class="actions"></div>
+      <div id="svcMute" class="actions" data-tour="mute"></div>
     </section>
     <div data-slot="proposals">
       <section aria-labelledby="svcProp-h">
@@ -723,6 +736,18 @@ button.tag { font-size: .75rem; }
   <pre id="selftest" hidden></pre>
 </main>
 <footer id="hubVersion" class="meta"></footer>
+<aside id="tour" aria-label="Demo tour" role="region" hidden>
+  <div class="tour-head"><svg class="ghost-mini" aria-hidden="true" focusable="false"><use href="#ghost"/></svg><h2 id="tourTitle" tabindex="-1"></h2></div>
+  <div id="tourLive" aria-live="polite" aria-atomic="true">
+    <div id="tourCount" class="tour-count"></div>
+    <p id="tourBody"></p>
+  </div>
+  <div class="tour-actions">
+    <button type="button" id="tourBack" class="ghost">Back</button>
+    <button type="button" id="tourNext">Next</button>
+    <button type="button" id="tourSkip" class="ghost">Skip tour</button>
+  </div>
+</aside>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ==== PURE ==== */
@@ -1204,6 +1229,57 @@ function demoHint(incidents, pending) {
 }
 /* HOME:end */
 
+/* TOUR:begin */
+// Pure helpers of the guided tour (demo mode only). Outside the PURE block because of the 200-line self-test cap;
+// tests/unit/test_dashboard_tour.py runs them through node. Same rules as PURE: no browser global, no storage, no clock.
+// `view` is the view the user is on when the step's target is on screen; reaching the next step's view advances the tour.
+const TOUR_STEPS = [
+  { id: 'overview', view: 'overview', target: 'nav-overview', title: 'Welcome to the haunting', body: 'Three sample apps are failing on purpose. Click Overview to see what they broke, then press Next.' },
+  { id: 'incident', view: 'overview', target: 'incidents', title: 'Read their last words', body: 'Click an incident to read its hypothesis and code hint. Then type !explain in the ChimericBot terminal for a second opinion.' },
+  { id: 'services', view: 'services', target: 'nav-services', title: 'Visit the haunted houses', body: 'Click Services, then open one app. Its live log is the ghost talking. The loudest app is the one in trouble.' },
+  { id: 'discovery', view: 'discovery', target: 'nav-discovery', title: 'Let the ghost sniff them out', body: 'Click Discovery and run a scan. Accept the three sample apps it finds. They only join this throwaway demo.' },
+  { id: 'proposal', view: 'overview', target: 'proposals', title: 'Judge the fix', body: 'The demo agent has a fix to offer. Read it under Proposals, then press Approve or Deny. Nothing outside this demo changes.' },
+  { id: 'mute', view: 'service', target: 'mute', title: 'Hush the noisy one', body: 'Open a service and press Mute. Its events stop counting and the counter rises. Press Unmute to bring the screaming back.' },
+  { id: 'exit', view: 'rules', target: 'exit-demo', title: 'Seal the crypt', body: 'Peek at Rules to see when fixes may approve themselves. Then press Exit demo. The ghosts are swept away and your real data was never touched.' },
+];
+const TOUR_LAST = TOUR_STEPS.length - 1;
+function tourState(s) {
+  const o = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+  const n = Number.isInteger(o.step) ? o.step : 0;
+  return { step: Math.min(TOUR_LAST, Math.max(0, n)), open: o.open === true };
+}
+// state {step, open}, action {type: next | back | skip | show | route, view?}. Always returns a new, valid state.
+function tourReduce(state, action) {
+  const s = tourState(state);
+  const type = action && typeof action === 'object' ? action.type : '';
+  if (type === 'show') return { step: s.step, open: true };
+  if (type === 'skip') return { step: s.step, open: false };
+  if (!s.open) return s;
+  if (type === 'next') return { step: Math.min(TOUR_LAST, s.step + 1), open: true };
+  if (type === 'back') return { step: Math.max(0, s.step - 1), open: true };
+  if (type === 'route' && typeof action.view === 'string') {
+    const after = TOUR_STEPS[s.step + 1];
+    if (after && after.view === action.view && TOUR_STEPS[s.step].view !== action.view) return { step: s.step + 1, open: true };
+  }
+  return s;
+}
+function tourLabels(state) {
+  const s = tourState(state);
+  const last = s.step === TOUR_LAST;
+  return { counter: `Step ${s.step + 1} of ${TOUR_STEPS.length}`, next: last ? 'Exit demo' : 'Next', backDisabled: s.step === 0, last };
+}
+// Only the step and the open flag are saved, never anything else.
+function tourSerialize(state) { const s = tourState(state); return JSON.stringify({ step: s.step, open: s.open }); }
+function tourParse(raw) {
+  const fresh = { step: 0, open: true };
+  if (typeof raw !== 'string' || raw.length > 100) return fresh;
+  let v = null;
+  try { v = JSON.parse(raw); } catch (e) { return fresh; }
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !Number.isInteger(v.step) || v.step < 0 || v.step > TOUR_LAST || typeof v.open !== 'boolean') return fresh;
+  return { step: v.step, open: v.open };
+}
+/* TOUR:end */
+
 /* ==== SELFTEST ==== */
 const SELFTEST_CASES = [
   { name: 'sevName', args: [3], expect: 'err' },
@@ -1529,7 +1605,7 @@ const post = (path, body) => request('POST', path, body || {});
 /* ==== STATE ==== */
 const COMMANDS = ['!help', '!status', '!incidents', '!explain', '!proposals', '!resolve', '!approve', '!deny'];
 const STATE = { route: { view: 'overview' }, uiConfig: UI_FALLBACK, lock: lockState(UI_FALLBACK, false), incidents: [], proposals: [], workflow: null, chatCursor: 0, history: [], histIdx: 0, flash: new Map(), navInc: [], navProp: [], mutedIds: [], muteConfirm: null,
-  demo: false, tour: { step: 0, open: false }, demoStart: { state: 'idle', since: 0 }, demoRunning: null }; // tour: the hook of task 17 (panel and steps)
+  demo: false, tour: { step: 0, open: false }, demoStart: { state: 'idle', since: 0 }, demoRunning: null }; // tour: {step, open}, see the tour code
 const state = STATE;
 const SEV = SEV_NAMES;
 const firstOpen = () => state.incidents.find((i) => !i.resolved);
@@ -2161,9 +2237,10 @@ async function loadUiConfig() {
   $('tokenFile').textContent = file ? `The token is in the file ${file}` : '';
   $('hubVersion').textContent = versionText(STATE.uiConfig);
   $('homeVersion').textContent = versionText(STATE.uiConfig);
-  STATE.demo = STATE.uiConfig.demo === true; // task 17 opens the tour from here when STATE.demo is true
+  STATE.demo = STATE.uiConfig.demo === true;
   renderDemoBanner();
   renderHomeDemo();
+  tourStart();
   applyLock();
   if (STATE.lock.mode === 'unknown') setStatus('access mode unknown');
 }
@@ -2184,6 +2261,7 @@ function showRoute() {
     if (b.dataset.nav === active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   if (ENTER[r.view]) ENTER[r.view](r);
+  tourRoute(r.view);
 }
 
 /* ---------- services list ---------- */
@@ -3517,12 +3595,64 @@ function wireHome() {
 }
 ENTER.home = () => renderHome();
 
+/* ---------- guided tour (demo only) ---------- */
+// The step and the open flag live in sessionStorage under TOUR_KEY (this tab only). The token is never involved.
+const TOUR_KEY = 'cm_tour';
+function tourSave() { try { sessionStorage.setItem(TOUR_KEY, tourSerialize(STATE.tour)); } catch (e) { /* storage unavailable: the tour still works for this page */ } }
+function tourLoad() { try { return tourParse(sessionStorage.getItem(TOUR_KEY)); } catch (e) { return tourParse(null); } }
+// Outline the step's target when it is on screen. The outline is static; the pulse is CSS and only without reduced motion.
+function tourHighlight(target) {
+  document.querySelectorAll('.tour-target').forEach((n) => n.classList.remove('tour-target'));
+  if (!target) return;
+  const node = document.querySelector(`[data-tour="${target}"]`);
+  if (!node || node.offsetParent === null) return;
+  node.classList.add('tour-target');
+  node.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+}
+function tourRender(focusTitle) {
+  const on = STATE.demo === true && STATE.tour.open;
+  document.body.classList.toggle('tour-open', on);
+  $('tour').hidden = !on;
+  $('tourShow').hidden = !(STATE.demo === true && !STATE.tour.open);
+  if (!on) { tourHighlight(''); return; }
+  const step = TOUR_STEPS[tourState(STATE.tour).step], lab = tourLabels(STATE.tour);
+  $('tourCount').textContent = lab.counter;
+  $('tourBody').textContent = step.body;
+  $('tourTitle').textContent = step.title;
+  $('tourBack').disabled = lab.backDisabled;
+  $('tourNext').textContent = lab.next;
+  tourHighlight(step.target);
+  if (focusTitle) $('tourTitle').focus();
+}
+function tourApply(next, focus) {
+  const changed = next.step !== STATE.tour.step || next.open !== STATE.tour.open;
+  STATE.tour = next;
+  if (changed) tourSave();
+  tourRender(focus === true && changed && next.open);
+}
+function tourDispatch(action, focus) { tourApply(tourReduce(STATE.tour, action), focus); }
+function tourRoute(view) { if (STATE.demo === true) tourDispatch({ type: 'route', view }, true); }
+function tourStart() {
+  if (STATE.demo !== true) { tourRender(false); return; }
+  tourApply(tourLoad(), false);
+  tourRoute(STATE.route.view);
+}
+function wireTour() {
+  const skip = () => { tourDispatch({ type: 'skip' }, false); $('tourShow').focus(); };
+  $('tourBack').onclick = () => tourDispatch({ type: 'back' }, true);
+  $('tourNext').onclick = () => { if (tourLabels(STATE.tour).last) { $('demoExit').click(); return; } tourDispatch({ type: 'next' }, true); };
+  $('tourSkip').onclick = skip;
+  $('tourShow').onclick = () => tourDispatch({ type: 'show' }, true);
+  $('tour').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); skip(); } });
+}
+
 /* ==== INIT ==== */
 function init() {
   if (here.hash === '#selftest') { runSelfTest(); return; } // no request of any kind in this mode
   document.querySelectorAll('nav [data-nav]').forEach((b) => { b.onclick = () => { here.hash = `#/${b.dataset.nav}`; }; });
   window.addEventListener('hashchange', showRoute);
   wireHome();
+  wireTour();
   wireUnlock();
   wireLive();
   wireAudit();

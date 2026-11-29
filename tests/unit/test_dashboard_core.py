@@ -253,7 +253,7 @@ def test_token_storage_key_and_no_local_storage_or_url_or_console():
     code = ds.strip_comments(ds.script_text())
     assert re.search(r"const TOKEN_KEY = 'cm\.token';", code)
     for m in re.finditer(r"sessionStorage\.(\w+)\(([^)]*)\)", code):
-        assert m.group(2).startswith("TOKEN_KEY"), m.group(0)
+        assert m.group(2).startswith(("TOKEN_KEY", "TOUR_KEY")), m.group(0)  # TOUR_KEY: the demo tour step (task 17), never the token
     assert not re.search(r"localStorage\.\w+\(\s*TOKEN_KEY", code)
     assert "token=" not in code.lower()
     assert "console." not in code
