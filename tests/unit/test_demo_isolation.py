@@ -236,8 +236,14 @@ def test_a_hard_killed_hub_leaves_no_demo_process_and_its_home_is_cleaned_later(
         assert cleanup_stale(temp_root) == [], "a home with a fresh heartbeat is not removed"
         old = time.time() - 2 * 3600
         os.utime(home / DEMO_MARKER, (old, old))
-        assert cleanup_stale(temp_root) == [home.name]
-        assert not home.exists()
+        # A dead process can hold its log file for a moment on Windows (observed: PermissionError on hub.log), and
+        # cleanup_stale tries once and leaves such a home for the next start. So wait until a later pass removes it.
+        removed: list[str] = []
+        def removed_later() -> bool:
+            removed.extend(cleanup_stale(temp_root))
+            return not home.exists()
+        wait_for(removed_later, 30, "the stale demo home to be removed")
+        assert removed == [home.name]
     finally:
         for pid in pids:
             if pid_alive(pid):
