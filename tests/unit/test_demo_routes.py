@@ -61,7 +61,8 @@ def test_start_without_the_intent_header_is_400_and_starts_nothing(real):
         r = call(app, "POST", "/api/demo/start", headers=headers)
         assert r.status_code == 400 and "X-Chimericmesh-Intent" in r.json()["detail"]
     assert fake.calls == []
-def test_start_with_the_header_needs_no_token_and_returns_the_running_status(real):
+def test_start_with_the_header_needs_no_token_and_returns_the_running_status(real, monkeypatch):
+    monkeypatch.delenv("CHIMERICMESH_HTTP_PORT", raising=False)   # the default port, whatever the shell running pytest has set
     app, fake = real
     assert app.state.access.enforce is True
     r = call(app, "POST", "/api/demo/start", headers=INTENT)
@@ -69,6 +70,11 @@ def test_start_with_the_header_needs_no_token_and_returns_the_running_status(rea
     assert r.json() == {"state": "running", "http_port": 41001, "url": "http://127.0.0.1:41001/", "pid": 4321,
                         "error": None}
     assert fake.calls == [("start", "http://127.0.0.1:8000/#/home")]
+def test_the_return_url_uses_the_configured_http_port(real, monkeypatch):
+    monkeypatch.setenv("CHIMERICMESH_HTTP_PORT", "18741")
+    app, fake = real
+    assert call(app, "POST", "/api/demo/start", headers=INTENT).status_code == 200
+    assert fake.calls == [("start", "http://127.0.0.1:18741/#/home")]
 def test_the_return_url_comes_from_the_hubs_own_port_not_the_request(real, monkeypatch):
     app, fake = real
     call(app, "POST", "/api/demo/start", headers={**INTENT, "Referer": "http://evil/", "X-Forwarded-Host": "evil.example"},
