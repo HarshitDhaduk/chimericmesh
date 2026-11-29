@@ -143,6 +143,12 @@ def test_the_closed_message_is_shown_once_and_the_hash_is_cleaned():
     assert "Demo closed. Your data was not touched." in ds.script_text() and "HOME_COPY.closed" in body
     assert "history.replaceState(null, '', '#/home')" in body
     assert "aria-disabled" not in ds.script_text()  # R2.4: locked buttons are disabled, never aria-disabled; busy uses data-busy
+def test_home_shows_the_demo_status_as_the_hub_reports_it_with_no_wait_after_a_close():
+    # The demo hub now ends within a second of Exit (see test_demo_exit_processes.py), so the page needs no 30 s
+    # "settling" window that hid a demo the real hub still reported as running.
+    s = ds.script_text()
+    assert "homeClosedAt" not in s and "settling" not in s
+    assert "const run = d.value && d.value.state === 'running' && loopbackOrigin(d.value.url)" in code("loadHome")
 # ---- 16.2 content -------------------------------------------------------------------------------------
 def test_home_has_one_h1_and_headings_that_never_skip_a_level():
     seg = view("home")

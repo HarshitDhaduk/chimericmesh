@@ -157,5 +157,16 @@ def _restore_signals(saved: dict[int, object]) -> None:
             signal.signal(number, handler)
         except (OSError, ValueError, TypeError):
             pass
+def exit_now(code: int) -> None:
+    """End this process at once, without interpreter finalization. The stdin watcher thread is still blocked in a
+    read when the hub is stopped by the Exit button; on Windows finalization then waits on its lock, crashes with a
+    fatal error and the process lingers for about 7 seconds (measured), which keeps the real hub reporting the demo.
+    Everything this process owns (sample apps, listeners, the database) was closed by the server shutdown."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+    os._exit(code)
 if __name__ == "__main__":
-    sys.exit(run_child(sys.argv[1:]))
+    exit_now(run_child(sys.argv[1:]))

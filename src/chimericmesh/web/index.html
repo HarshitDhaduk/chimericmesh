@@ -2174,7 +2174,7 @@ function showRoute() {
   const r = parseRoute(here.hash), closed = homeClosedFlag(here.hash);
   const before = STATE.route.view;
   STATE.route = r;
-  if (closed) { homeNote = HOME_COPY.closed; homeClosedAt = Date.now(); history.replaceState(null, '', '#/home'); } // shown once: the hash is cleaned
+  if (closed) { homeNote = HOME_COPY.closed; history.replaceState(null, '', '#/home'); } // shown once: the hash is cleaned
   document.body.dataset.route = r.view; // CSS swaps the app header for Home's own top bar
   if ((before === 'home') !== (r.view === 'home')) window.scrollTo(0, 0);
   if (r.view !== 'service') closeLive(true);
@@ -3387,7 +3387,6 @@ ENTER.discovery = () => renderDiscovery();
 
 /* ---------- home and the demo flow ---------- */
 var homeNote = ''; // the one-time "Demo closed" message; lives until the page is reloaded
-var homeClosedAt = 0; // the demo hub needs a few seconds to end after Exit; until then Home does not offer the dying demo
 let homeStripKey = '';
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 function renderHome() {
@@ -3399,8 +3398,7 @@ async function loadHome() {
   const real = !STATE.demo;
   const [s, v, d] = await Promise.allSettled([api('/api/stats'), api('/api/services'), real ? api('/api/demo/status') : Promise.resolve(null)]);
   if (d.status === 'fulfilled') {
-    const settling = homeClosedAt > 0 && Date.now() - homeClosedAt < 30000;
-    const run = !settling && d.value && d.value.state === 'running' && loopbackOrigin(d.value.url) ? d.value.url : null;
+    const run = d.value && d.value.state === 'running' && loopbackOrigin(d.value.url) ? d.value.url : null;
     if (run !== STATE.demoRunning) { STATE.demoRunning = run; renderHomeDemo(); }
   }
   const stats = s.status === 'fulfilled' ? s.value : null;
