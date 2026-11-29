@@ -176,6 +176,9 @@ def test_the_panel_fits_a_phone_and_leaves_room_below_the_page():
     assert re.search(r"#tour\s*\{[^}]*max-width:\s*calc\(100vw", c.replace("\n", " ")) or "max-width: min(" in c
     assert re.search(r"body\.tour-open\s*\{[^}]*padding-bottom", c)
     assert re.search(r"#tour button\s*\{[^}]*min-height:\s*44px", c)
+    # the outlined target scrolls clear of the fixed panel, on a phone too
+    assert re.search(r"body\.tour-open \.tour-target\s*\{[^}]*scroll-margin-bottom:", c)
+    assert re.search(r"@media \(max-width: 640px\) \{ #tour \{[^}]*\}.*?body\.tour-open \.tour-target\s*\{[^}]*scroll-margin-bottom:", c)
 def test_getting_started_is_hidden_while_the_tour_is_open():
     assert re.search(r"body\.tour-open #guide\s*\{[^}]*display:\s*none", css())
 # ---- behaviour (text of the DOM code) -----------------------------------------------------------------

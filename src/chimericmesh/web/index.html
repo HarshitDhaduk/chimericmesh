@@ -369,7 +369,8 @@ button.tag { font-size: .75rem; }
   body.tour-open { padding-bottom: 240px; }
   body.tour-open #guide { display: none; }
   .tour-target { outline: 3px solid var(--amber); outline-offset: 3px; }
-  @media (max-width: 640px) { #tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 52vh; } body.tour-open { padding-bottom: 300px; } }
+  body.tour-open .tour-target { scroll-margin-top: 16px; scroll-margin-bottom: 260px; } /* scroll clear of the fixed panel */
+  @media (max-width: 640px) { #tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 52vh; } body.tour-open { padding-bottom: 300px; } body.tour-open .tour-target { scroll-margin-bottom: 340px; } }
 </style>
 </head>
 <body data-route="home">
@@ -1234,9 +1235,9 @@ function demoHint(incidents, pending) {
 // tests/unit/test_dashboard_tour.py runs them through node. Same rules as PURE: no browser global, no storage, no clock.
 // `view` is the view the user is on when the step's target is on screen; reaching the next step's view advances the tour.
 const TOUR_STEPS = [
-  { id: 'overview', view: 'overview', target: 'nav-overview', title: 'Welcome to the haunting', body: 'Three sample apps are failing on purpose. Click Overview to see what they broke, then press Next.' },
-  { id: 'incident', view: 'overview', target: 'incidents', title: 'Read their last words', body: 'Click an incident to read its hypothesis and code hint. Then type !explain in the ChimericBot terminal for a second opinion.' },
-  { id: 'services', view: 'services', target: 'nav-services', title: 'Visit the haunted houses', body: 'Click Services, then open one app. Its live log is the ghost talking. The loudest app is the one in trouble.' },
+  { id: 'overview', view: 'overview', target: 'nav-overview', title: 'Welcome to the haunting', body: 'Three sample apps are failing on purpose. Their incidents land here on Overview in about 20 seconds. Press Next when one shows up.' },
+  { id: 'incident', view: 'overview', target: 'incidents', title: 'Read their last words', body: 'Each card holds a hypothesis from the ghost. Press Find in code for the code hint, then Explain to ask ChimericBot in the terminal.' },
+  { id: 'services', view: 'services', target: 'nav-services', title: 'Visit the haunted houses', body: 'Click Services and open Unassigned. Its live log is the ghosts talking. The sample apps get pages of their own once Discovery finds them.' },
   { id: 'discovery', view: 'discovery', target: 'nav-discovery', title: 'Let the ghost sniff them out', body: 'Click Discovery and run a scan. Accept the three sample apps it finds. They only join this throwaway demo.' },
   { id: 'proposal', view: 'overview', target: 'proposals', title: 'Judge the fix', body: 'Click Overview. The demo agent left a fix under Proposals. Read it, then press Approve or Deny. Nothing outside this demo changes.' },
   { id: 'mute', view: 'service', target: 'mute', title: 'Hush the noisy one', body: 'Click Services, open the noisiest app and press Mute. Its events stop counting and the dropped counter rises. Unmute brings the screams back.' },
