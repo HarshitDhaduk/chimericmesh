@@ -262,8 +262,10 @@ button.tag { font-size: .75rem; }
   .hm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .08em; }
   .hm-word span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
   .hm-links { display: flex; align-items: center; gap: 8px; }
-  .hm-notice { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--ghost); border-radius: 6px; color: var(--ghost); background: rgba(124,255,178,.08); }
-  .hm-notice:empty { display: none; }
+  .hm-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 4px 4px 4px 14px; border: 1px solid var(--ghost); border-radius: 6px; color: var(--ghost); background: rgba(124,255,178,.08); }
+  .hm-notice[hidden] { display: none; }
+  .hm-notice p { min-width: 0; overflow-wrap: anywhere; }
+  .hm .hm-x { flex: none; min-width: 44px; padding: 4px 10px; border-color: transparent; font-size: 1.3rem; line-height: 1; }
   .hm-hero { padding: clamp(40px, 7vw, 96px) 0 clamp(56px, 8vw, 112px);
     background: radial-gradient(700px 380px at 84% 8%, rgba(124,255,178,.10), transparent 70%), radial-gradient(560px 320px at 6% 0%, rgba(255,138,61,.10), transparent 70%); }
   .hm-hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
@@ -426,7 +428,7 @@ button.tag { font-size: .75rem; }
         <button class="ghost" type="button" data-go="overview">Open app</button>
       </nav>
     </div></div>
-    <p id="homeNote" class="hm-notice hm-wrap" role="status"></p>
+    <div id="homeNote" class="hm-notice hm-wrap" hidden><p id="homeNoteText" role="status"></p><button class="ghost small hm-x" type="button" id="homeNoteClose" aria-label="Dismiss">×</button></div>
     <div class="hm-hero"><div class="hm-wrap hm-hero-grid">
       <div class="hm-hero-copy">
         <p class="hm-eyebrow">Syslog, IRC and Telnet, for AI agents</p>
@@ -1160,6 +1162,7 @@ function muteToast(kind, name) {
 // no browser global, no request, no storage, no clock (the caller passes `now`).
 const DEMO_POLL_MS = 500;
 const DEMO_TIMEOUT_MS = 20000;
+const NOTICE_HIDE_MS = 8000; // the Home notice hides itself after this long, unless the pointer or the focus is on it
 // The page holds no literal address, so the "no external origin" test stays strict: schemes are joined here.
 const SCHEME_HTTP = 'http' + '://';
 const GIT_PREFIX = 'git+' + 'https' + '://github.com/HarshitDhaduk/chimericmesh';
@@ -3512,13 +3515,38 @@ async function refreshScan(note) {
 ENTER.discovery = () => renderDiscovery();
 
 /* ---------- home and the demo flow ---------- */
-var homeNote = ''; // the one-time "Demo closed" message; lives until the page is reloaded
+var homeNote = ''; // the one-time "Demo closed" message; cleared by the close button or the timer, never shown twice
+let homeNoteTimer = 0;
 let homeStripKey = '';
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 function renderHome() {
-  $('homeNote').textContent = homeNote;
+  showHomeNote();
   renderHomeDemo();
   loadHome();
+}
+function showHomeNote() {
+  $('homeNote').hidden = !homeNote;
+  $('homeNoteText').textContent = homeNote;
+  if (homeNote && !homeNoteTimer) armHomeNote();
+}
+// Hide after NOTICE_HIDE_MS; while the pointer is over the notice or the focus is in it, wait another round.
+function armHomeNote() {
+  clearTimeout(homeNoteTimer);
+  homeNoteTimer = setTimeout(() => {
+    const box = $('homeNote');
+    if (box.matches(':hover') || box.contains(document.activeElement)) { armHomeNote(); return; }
+    dismissHomeNote(false);
+  }, NOTICE_HIDE_MS);
+}
+function dismissHomeNote(byUser) {
+  const box = $('homeNote');
+  const hadFocus = box.contains(document.activeElement);
+  clearTimeout(homeNoteTimer);
+  homeNoteTimer = 0;
+  homeNote = '';
+  box.hidden = true;
+  $('homeNoteText').textContent = '';
+  if (byUser || hadFocus) $('main').focus({ preventScroll: true }); // the button is gone: keep the keyboard on the page, not on <body>
 }
 async function loadHome() {
   const real = !STATE.demo;
@@ -3630,6 +3658,7 @@ function wireHome() {
   document.querySelectorAll('[data-demo-btn]').forEach((b) => { b.onclick = startDemo; });
   $('homeDemoStop').onclick = stopRunningDemo;
   $('demoExit').onclick = exitDemo;
+  $('homeNoteClose').onclick = () => dismissHomeNote(true);
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { if (Object.prototype.hasOwnProperty.call(HOME_GO, b.dataset.go)) here.hash = HOME_GO[b.dataset.go]; }; });
   document.querySelectorAll('[data-scroll]').forEach((b) => { b.onclick = () => { const h = $(b.dataset.scroll); if (h) h.focus(); }; });
   const msg = $('homeCopyMsg');
