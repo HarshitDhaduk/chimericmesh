@@ -10,7 +10,7 @@ REPO = "https://github.com/HarshitDhaduk/chimericmesh"
 def test_version_has_one_source_and_is_0_2_0():
     assert "version" in PROJECT.get("dynamic", []) and "version" not in PROJECT
     assert CFG["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "chimericmesh.__version__"}
-    assert chimericmesh.__version__ == "0.2.0"
+    assert chimericmesh.__version__ == "0.2.1"
 def test_installed_metadata_agrees_with_the_package_when_installed():
     from importlib import metadata
     try:
@@ -80,6 +80,15 @@ def test_publishing_doc_has_the_procedure_and_uploads_nothing_itself():
     blocks = doc.split("```")[1::2]   # the fenced commands; the prose may name the flags to warn about them
     assert not any("--extra-index-url" in b or "unsafe-best-match" in b for b in blocks)
     assert "pypi-" not in doc.replace("`pypi-`", "")   # no token text, only the prefix name
+def test_readme_links_and_images_are_absolute_so_pypi_can_show_them():
+    # PyPI renders the README without the repository, so a relative path shows only the alt text.
+    import re
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\]\(([^)\s]+)\)", readme) + re.findall(r"<img[^>]*\ssrc=\"([^\"]+)\"", readme)
+    relative = [t for t in targets if not re.match(r"(https://|mailto:|#)", t)]
+    assert relative == []
+    images = re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", readme)
+    assert images and all(u.startswith("https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/") for u in images)
 def test_no_publish_workflow_is_added():
     wf = ROOT / ".github" / "workflows"
     texts = [p.read_text(encoding="utf-8", errors="replace") for p in wf.glob("*.y*ml")] if wf.is_dir() else []

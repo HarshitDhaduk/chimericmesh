@@ -2,7 +2,7 @@ Nothing in this repository uploads to PyPI: there is no publish workflow and no 
 
 # Publishing ChimericMesh to PyPI
 
-The package name is `chimericmesh`. The version lives in one place, `__version__` in `src/chimericmesh/__init__.py`; `pyproject.toml` reads it from there. The first upload is `0.2.0`.
+The package name is `chimericmesh`. The version lives in one place, `__version__` in `src/chimericmesh/__init__.py`; `pyproject.toml` reads it from there. The first PyPI upload is `0.2.1`; `0.2.0` exists only on TestPyPI, where its page showed the screenshots as plain text.
 
 Run every command from the repository root in PowerShell, on a clean checkout of the commit you want to release.
 

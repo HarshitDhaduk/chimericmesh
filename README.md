@@ -252,9 +252,9 @@ Optional: set `CHIMERICMESH_WEBHOOK_URL` for webhooks and `CHIMERICMESH_CODE_ROO
 
 Captured from the running app in headless Edge.
 
-![Empty dashboard with the guided workflow at 0/6](docs/screenshots/dashboard-empty.png)
-![Incident cards after a failure storm](docs/screenshots/dashboard-incidents.png)
-![ChimericBot terminal with an approved proposal](docs/screenshots/dashboard-terminal.png)
+![Empty dashboard with the guided workflow at 0/6](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/dashboard-empty.png)
+![Incident cards after a failure storm](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/dashboard-incidents.png)
+![ChimericBot terminal with an approved proposal](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/dashboard-terminal.png)
 
 ## Tests
 
@@ -266,7 +266,7 @@ Includes Hypothesis property tests for parser totality, IRC injection safety, an
 
 ## Kiro usage
 
-The full write-up, with commit evidence for each claim, is in [`docs/kiro-usage.md`](docs/kiro-usage.md). Exported Kiro IDE sessions of the live agent runs are in [`docs/kiro-sessions/`](docs/kiro-sessions/).
+The full write-up, with commit evidence for each claim, is in [`docs/kiro-usage.md`](https://github.com/HarshitDhaduk/chimericmesh/blob/main/docs/kiro-usage.md). Exported Kiro IDE sessions of the live agent runs are in [`docs/kiro-sessions/`](https://github.com/HarshitDhaduk/chimericmesh/tree/main/docs/kiro-sessions).
 
 - Specs: `.kiro/specs/legacy-mesh/` (baseline) and seven V1 module specs in `.kiro/specs/<module>/` (requirements, design with correctness properties, tasks); the plan is in `docs/v1-capability-map.md`
 - Steering: `.kiro/steering/`
@@ -438,9 +438,9 @@ The page at `http://127.0.0.1:8000/` is one static file (`src/chimericmesh/web/i
 - **Discovery**: "Discover local apps" runs a scan, lists what it found with the candidate log files, and lets you accept (only the checked paths become log sources) or dismiss each suggestion.
 - **Rules**: the standing approval rules, the Pause all button, per-rule Pause and Revoke, and the audit trail with filters and "Load more". While auto-approval is paused, a banner says so on every view.
 
-![Service detail: live log, incidents and a pending proposal with locked Approve and Deny](docs/screenshots/dashboard-service.png)
-![Overview after a failure storm, page locked](docs/screenshots/dashboard-overview.png)
-![Approval rules and the audit trail](docs/screenshots/dashboard-rules.png)
+![Service detail: live log, incidents and a pending proposal with locked Approve and Deny](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/dashboard-service.png)
+![Overview after a failure storm, page locked](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/dashboard-overview.png)
+![Approval rules and the audit trail](https://raw.githubusercontent.com/HarshitDhaduk/chimericmesh/main/docs/screenshots/dashboard-rules.png)
 
 **The admin token.** With access control on, the page asks for the admin token once per browser session (the Unlock button; the path of the token file is shown there). The token is kept only in `sessionStorage` (not `localStorage`), is sent only as the `X-Admin-Token` header on the routes that need it, and is never shown again, put in a URL or written to the page. While locked, the controls that add or widen things (save a service, scan, accept, approve, deny, create, edit or re-enable a rule, resume) are disabled with the title "unlock first"; pause, revoke and withdraw need no token, so Pause all, per-rule Pause, Revoke and Withdraw stay enabled. A wrong token is cleared and the page says "token rejected".
 
