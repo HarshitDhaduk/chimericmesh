@@ -164,3 +164,39 @@ def test_manager_runs_the_demo_engine_and_accept_creates_three_services(tmp_path
             assert registry.tag(Event(source="x", host="h", app=app, severity=3, message="m")).service_id == sid
     finally:
         store.close()
+
+
+def test_rescan_after_accepting_the_samples_offers_none_of_them_again(tmp_path):
+    """ui-polish bug 3: scan, accept all with the proposed id, rescan. The second scan must not offer the
+    same apps again (Accept then failed with "service 'demo-orders-api' already exists")."""
+    home = tmp_path / "home"
+    home.mkdir()
+    store = Store.open(":memory:", registry=discovery_registry())
+    registry = ServiceRegistry.load(store, state=Hub(store=store), protected=[str(home / ".c")], home=str(home))
+    registry.set_known_formats(FORMATS)
+    manager = ScanManager(load=DEMO, engine=make_demo_engine(lambda: SAMPLES), runner=Boom(), procfs=Boom(), fs=Boom(),
+                          store=store, registry=registry, known_formats=FORMATS, now=time.time, os_name="linux",
+                          is_admin=False, own_pid=1, env={})
+    acceptor = Acceptor(manager, RegistrySink(registry), registry, store, FORMATS)
+    async def scan_once():
+        started = await manager.start(actor="rest:test")
+        for _ in range(500):
+            if started.state != "running":
+                break
+            await asyncio.sleep(0.01)
+        return started
+    async def go():
+        first = await scan_once()
+        for sug in first.suggestions:
+            await acceptor.accept(sug.suggestion_id, AcceptBody(id=sug.app_id, name=sug.name, log_paths=()),
+                                  actor="rest:test")
+        second = await scan_once()
+        await manager.aclose()
+        return first, second
+    try:
+        first, second = asyncio.run(go())
+        assert len(first.suggestions) == 3
+        assert {s.id for s in registry.list()} == {"demo-orders-api", "demo-spooler", "demo-mail-bridge"}
+        assert second.state == "done" and second.suggestions == ()
+    finally:
+        store.close()

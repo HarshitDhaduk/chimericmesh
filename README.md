@@ -24,7 +24,7 @@ pipx install git+https://github.com/HarshitDhaduk/chimericmesh
 uvx --from git+https://github.com/HarshitDhaduk/chimericmesh chimericmesh
 ```
 
-From PyPI (once the package is published):
+From PyPI:
 
 ```powershell
 pipx install chimericmesh
@@ -223,7 +223,7 @@ With the installed package (pipx or uvx, see "Install") no `PYTHONPATH` is neede
 }
 ```
 
-Or without installing, through `uvx` (from PyPI once published; put `"--from", "git+https://github.com/HarshitDhaduk/chimericmesh"` before `"chimericmesh"` to run it from GitHub):
+Or without installing, through `uvx` (from PyPI; put `"--from", "git+https://github.com/HarshitDhaduk/chimericmesh"` before `"chimericmesh"` to run it from GitHub):
 
 ```json
 {

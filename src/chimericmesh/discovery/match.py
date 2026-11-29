@@ -130,11 +130,16 @@ def _covered_drop(cands: list[CandidatePath]) -> bool:
     return all(c.watched_by for c in cands if c.exists)
 
 
+def _already_a_service(app_id: str, cands: list[CandidatePath], service_ids: frozenset[str]) -> bool:
+    """A service with the app's id exists (the id Accept proposes) and no existing, unwatched log is left to add.
+    A network-only app has no log path, so the path rule above can never match it; this one does."""
+    return app_id in service_ids and not any(c.exists and not c.watched_by for c in cands)
 def build_suggestions(catalog: Catalog, snapshot: Snapshot, os_name: str, *, env: Mapping[str, str],
                       fs: FsProbe, covered: Mapping[str, str], dismissed: frozenset[tuple[str, str]],
                       next_id: Callable[[], str], deadline: float, cancel: threading.Event,
                       clock: Callable[[], float] = time.monotonic,
-                      limit: int = MAX_SUGGESTIONS) -> MatchResult:
+                      limit: int = MAX_SUGGESTIONS,
+                      service_ids: frozenset[str] = frozenset()) -> MatchResult:
     def stop() -> bool:
         return cancel.is_set() or clock() >= deadline
 
@@ -158,7 +163,7 @@ def build_suggestions(catalog: Catalog, snapshot: Snapshot, os_name: str, *, env
             truncated = True
         if truncated:
             reasons.append(REASON_TRUNCATED)
-        if _covered_drop(cands):
+        if _covered_drop(cands) or _already_a_service(hit.entry.app_id, cands, service_ids):
             continue
         out.append(Suggestion(
             suggestion_id=next_id(), app_id=hit.entry.app_id, name=clean_text(hit.entry.name, 80),

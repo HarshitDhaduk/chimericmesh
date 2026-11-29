@@ -159,6 +159,7 @@ class ScanInputs:
     covered: Mapping[str, str]
     dismissed: frozenset[tuple[str, str]]
     known_formats: frozenset[str]
+    service_ids: frozenset[str] = frozenset()      # ids of the services that already exist
 
 
 @dataclass(frozen=True, slots=True)

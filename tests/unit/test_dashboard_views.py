@@ -171,9 +171,12 @@ def test_permissions_text_is_fetched_on_first_open_only_and_shown_as_text():
 
 
 def test_copy_uses_the_clipboard_with_a_select_fallback():
-    copy = code("copyPermissions")
+    # ui-polish: the permissions Copy button shares Home's copyText (Copied / Copy failed in the button itself)
+    assert "copyText(text, pre, $('permCopy'), $('permCopyMsg'))" in code("copyPermissions")
+    copy = code("copyText")
     assert "navigator.clipboard.writeText(" in copy
-    assert "selectNodeContents(" in copy and "Ctrl+C" in copy
+    assert "selectAllChildren(" in copy and "copyFeedback(ok)" in copy
+    assert re.search(r"copyManual: '[^']*Ctrl\+C", ds.script_text())
 
 
 # ---- review-1 fixes -------------------------------------------------------------------------------------

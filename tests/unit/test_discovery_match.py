@@ -78,11 +78,12 @@ def snap(procs=(), listeners=()):
 
 
 def build(snapshot, os_name="linux", *, catalog=CAT, fs=None, covered=None, dismissed=frozenset(), env=None,
-          deadline=1e9, cancel=None, clock=lambda: 0.0, limit=50, counter=None):
+          deadline=1e9, cancel=None, clock=lambda: 0.0, limit=50, counter=None, service_ids=None):
     counter = counter or itertools.count(1)
     return build_suggestions(catalog, snapshot, os_name, env=env or {}, fs=fs or FakeFs(), covered=covered or {},
                              dismissed=dismissed, next_id=lambda: f"sg{next(counter)}", deadline=deadline,
-                             cancel=cancel or threading.Event(), clock=clock, limit=limit)
+                             cancel=cancel or threading.Event(), clock=clock, limit=limit,
+                             **({} if service_ids is None else {"service_ids": service_ids}))
 
 
 def by_id(result):
@@ -289,3 +290,31 @@ def test_readable_and_size_come_from_the_probe():
     fs = FakeFs(files={"/l/x.log": (77, 1.0)}, unreadable={"/l/x.log"})
     c = build(snap([(1, "a")]), catalog=cat, fs=fs).suggestions[0].candidates[0]
     assert (c.exists, c.readable, c.size_bytes) == (True, False, 77)
+
+
+# ---- ui-polish: an app whose service already exists is not offered again (a network-only app has no path) --------
+
+NET = {"app_id": "demo-orders-api", "name": "Orders API (demo)", "process_names": ["demo-orders-api"], "ports": [],
+       "protocol_label": "syslog", "justification": "test entry", "network_only": True,
+       "protocols": ["syslog-udp"], "app_names": ["orders-api"],
+       "log_paths": {"linux": [], "windows": [], "macos": []}}
+
+
+def test_a_network_only_app_is_dropped_when_a_service_with_its_id_exists():
+    cat = catalog_of(NET)
+    procs = snap([(7, "demo-orders-api")])
+    assert [s.app_id for s in build(procs, catalog=cat).suggestions] == ["demo-orders-api"]
+    assert build(procs, catalog=cat, service_ids=frozenset({"demo-orders-api"})).suggestions == ()
+
+
+def test_a_file_app_is_dropped_when_its_id_is_a_service_and_it_has_nothing_new_to_add():
+    fs = FakeFs(files={"/var/log/squid/access.log": (1, 1.0)})
+    procs = snap([(1, "squid")])
+    assert [s.app_id for s in build(procs, fs=fs, service_ids=frozenset({"nginx"})).suggestions] == ["squid"]
+    assert build(procs, fs=fs, service_ids=frozenset({"squid"}), covered={"/var/log/squid/access.log": "squid"}).suggestions == ()
+
+
+def test_a_file_app_with_an_unwatched_existing_log_stays_even_when_its_id_is_a_service():
+    fs = FakeFs(files={"/var/log/squid/access.log": (1, 1.0)})
+    res = build(snap([(1, "squid")]), fs=fs, service_ids=frozenset({"squid"}))
+    assert [s.app_id for s in res.suggestions] == ["squid"]

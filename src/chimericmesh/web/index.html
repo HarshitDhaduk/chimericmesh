@@ -24,6 +24,8 @@
     padding: 24px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--line); }
   h1 { margin: 0; font-size: 1.4rem; letter-spacing: .08em; }
   h1 span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
+  .logo { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: .08em; white-space: nowrap; } /* the app header and Home share it */
+  .logo span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
   .tag { color: var(--dim); font-size: .85rem; }
   button { font: inherit; color: var(--bg); background: var(--ember); border: 0; padding: 10px 16px;
     border-radius: 4px; cursor: pointer; font-weight: 700; }
@@ -231,6 +233,7 @@ button.tag { font-size: .75rem; }
 
   /* ==== Home (demo-mode task 16) ==== */
   .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* read by screen readers, not shown */
   .ghost-mini { width: 26px; height: 29px; flex: none; color: var(--ghost); }
   .ghost-mid { width: 44px; height: 50px; flex: none; color: var(--ghost); }
   .ghost-big { width: 84px; height: 94px; color: var(--ghost); }
@@ -259,11 +262,12 @@ button.tag { font-size: .75rem; }
   .hm-top { position: sticky; top: 0; z-index: 12; background: rgba(11,10,16,.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
   body[data-demo="on"] .hm-top { position: static; }
   .hm-top-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
-  .hm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .08em; }
-  .hm-word span { color: var(--ghost); text-shadow: 0 0 12px rgba(124,255,178,.55); }
+  .hm-brand { font-size: 1.25rem; }
   .hm-links { display: flex; align-items: center; gap: 8px; }
-  .hm-notice { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--ghost); border-radius: 6px; color: var(--ghost); background: rgba(124,255,178,.08); }
-  .hm-notice:empty { display: none; }
+  .hm-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 4px 4px 4px 14px; border: 1px solid var(--ghost); border-radius: 6px; color: var(--ghost); background: rgba(124,255,178,.08); }
+  .hm-notice[hidden] { display: none; }
+  .hm-notice p { min-width: 0; overflow-wrap: anywhere; }
+  .hm button.hm-x { flex: none; min-width: 44px; padding: 4px 10px; border-color: transparent; font-size: 1.3rem; line-height: 1; }
   .hm-hero { padding: clamp(40px, 7vw, 96px) 0 clamp(56px, 8vw, 112px);
     background: radial-gradient(700px 380px at 84% 8%, rgba(124,255,178,.10), transparent 70%), radial-gradient(560px 320px at 6% 0%, rgba(255,138,61,.10), transparent 70%); }
   .hm-hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
@@ -387,7 +391,7 @@ button.tag { font-size: .75rem; }
 </div><!-- /demoBanner -->
 <header>
   <div>
-    <h1><span>CHIMERIC</span>MESH <span class="pulse" aria-hidden="true">☠</span></h1>
+    <h1 class="logo"><span>CHIMERIC</span>MESH <span class="pulse" aria-hidden="true">☠</span></h1>
     <div class="tag">Syslog · IRC · Telnet, stitched to AI agents through MCP</div>
   </div>
   <nav aria-label="Views">
@@ -419,14 +423,14 @@ button.tag { font-size: .75rem; }
 <main id="main" tabindex="-1">
   <div id="view-home" data-view="home" class="hm">
     <div class="hm-top"><div class="hm-wrap hm-top-in">
-      <p class="hm-brand"><svg class="ghost-mini" aria-hidden="true" focusable="false"><use href="#ghost"/></svg><span class="hm-word"><span>CHIMERIC</span>MESH</span></p>
+      <p class="hm-brand logo"><span>CHIMERIC</span>MESH <span class="pulse" aria-hidden="true">☠</span></p>
       <nav aria-label="Home sections" class="hm-links">
         <button class="ghost hm-opt" type="button" data-scroll="how-h">How it works</button>
         <button class="ghost hm-opt" type="button" data-scroll="install-h">Install</button>
         <button class="ghost" type="button" data-go="overview">Open app</button>
       </nav>
     </div></div>
-    <p id="homeNote" class="hm-notice hm-wrap" role="status"></p>
+    <div id="homeNote" class="hm-notice hm-wrap" hidden><p id="homeNoteText" role="status"></p><button class="ghost small hm-x" type="button" id="homeNoteClose" aria-label="Dismiss">×</button></div>
     <div class="hm-hero"><div class="hm-wrap hm-hero-grid">
       <div class="hm-hero-copy">
         <p class="hm-eyebrow">Syslog, IRC and Telnet, for AI agents</p>
@@ -505,7 +509,7 @@ button.tag { font-size: .75rem; }
           <div class="hm-cmd"><code data-cmd="uvx-git"></code><button class="ghost small" type="button" data-copy="uvx-git" aria-label="Copy the uvx command for GitHub">Copy</button></div>
         </div>
         <div class="hm-card">
-          <h3>From PyPI, once published</h3>
+          <h3>From PyPI</h3>
           <div class="hm-cmd"><code data-cmd="pipx-pypi"></code><button class="ghost small" type="button" data-copy="pipx-pypi" aria-label="Copy the pipx command for PyPI">Copy</button></div>
           <div class="hm-cmd"><code data-cmd="uvx-pypi"></code><button class="ghost small" type="button" data-copy="uvx-pypi" aria-label="Copy the uvx command for PyPI">Copy</button></div>
         </div>
@@ -515,7 +519,7 @@ button.tag { font-size: .75rem; }
           <div class="hm-cmd hm-mcp"><pre id="homeMcp"></pre><button class="ghost small" type="button" id="copyMcp" aria-label="Copy the Kiro MCP settings">Copy</button></div>
         </div>
       </div>
-      <p id="homeCopyMsg" class="hm-status" role="status" aria-live="polite"></p>
+      <p id="homeCopyMsg" class="vh" role="status" aria-live="polite"></p>
     </div></section>
     <section class="hm-sec hm-close" aria-labelledby="close-h"><div class="hm-wrap">
       <svg class="ghost-big" aria-hidden="true" focusable="false"><use href="#ghost"/></svg>
@@ -669,7 +673,7 @@ button.tag { font-size: .75rem; }
         <summary>Kiro permissions (optional, for hands-off edits)</summary>
         <p>ChimericMesh never writes this file; paste it yourself.</p>
         <p class="meta">The text has two sections: prompt mode (Kiro asks before each change) and autonomous mode.</p>
-        <div class="actions"><button class="ghost small" type="button" id="permCopy">Copy</button></div>
+        <div class="actions"><button class="ghost small" type="button" id="permCopy">Copy</button><span id="permCopyMsg" class="vh" role="status" aria-live="polite"></span></div>
         <pre id="permText" class="sample"></pre>
         <div class="meta" id="permMsg" role="status" aria-live="polite"></div>
       </details>
@@ -1160,6 +1164,8 @@ function muteToast(kind, name) {
 // no browser global, no request, no storage, no clock (the caller passes `now`).
 const DEMO_POLL_MS = 500;
 const DEMO_TIMEOUT_MS = 20000;
+const COPY_RESET_MS = 2000; // a Copy button says Copied or Copy failed for this long, then Copy again
+const NOTICE_HIDE_MS = 8000; // the Home notice hides itself after this long, unless the pointer or the focus is on it
 // The page holds no literal address, so the "no external origin" test stays strict: schemes are joined here.
 const SCHEME_HTTP = 'http' + '://';
 const GIT_PREFIX = 'git+' + 'https' + '://github.com/HarshitDhaduk/chimericmesh';
@@ -1175,8 +1181,8 @@ const HOME_COPY = {
   ready: 'The demo is ready. Opening it...',
   timeout: 'The demo took more than 20 seconds to start. Nothing on your machine was changed.',
   closed: 'Demo closed. Your data was not touched.',
-  copied: 'Copied.',
-  copyManual: 'Selected. Press Ctrl+C to copy.',
+  copied: 'Copied to the clipboard.',
+  copyManual: 'Copy failed. The text is selected: press Ctrl+C to copy it.',
   stripEmpty: 'Nothing has arrived yet. Point a Syslog sender at this hub, or try the demo.',
   stripQuiet: 'Quiet right now. The ghost is watching.',
   hintWait: 'Waiting for the sample apps to fail. The first incident shows up in about 20 seconds.',
@@ -1185,6 +1191,8 @@ const HOME_COPY = {
   running: 'A demo is still running on this computer.',
   exiting: 'Closing the demo...',
 };
+// A Copy button's own label after a try (ok or not), and the sentence the hidden live region says.
+function copyFeedback(ok) { return ok ? { label: 'Copied', say: HOME_COPY.copied } : { label: 'Copy failed', say: HOME_COPY.copyManual }; }
 function countOf(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; }
 function groupDigits(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 // prev {state, since}, status: the hub's answer {state, reason?} or null. Success beats the clock; 20 s ends a wait.
@@ -2749,16 +2757,7 @@ function copyPermissions() {
   const pre = $('permText');
   const text = pre.textContent;
   if (!text) return;
-  const fallback = () => {
-    const range = document.createRange();
-    range.selectNodeContents(pre);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    $('permMsg').textContent = 'Could not copy: the text is selected, press Ctrl+C';
-  };
-  try { navigator.clipboard.writeText(text).then(() => { $('permMsg').textContent = 'Copied'; }, fallback); }
-  catch (e) { fallback(); }
+  copyText(text, pre, $('permCopy'), $('permCopyMsg')); // the same Copied / Copy failed pattern as Home
 }
 
 /* ---------- live log (SSE) ---------- */
@@ -3512,13 +3511,38 @@ async function refreshScan(note) {
 ENTER.discovery = () => renderDiscovery();
 
 /* ---------- home and the demo flow ---------- */
-var homeNote = ''; // the one-time "Demo closed" message; lives until the page is reloaded
+var homeNote = ''; // the one-time "Demo closed" message; cleared by the close button or the timer, never shown twice
+let homeNoteTimer = 0;
 let homeStripKey = '';
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 function renderHome() {
-  $('homeNote').textContent = homeNote;
+  showHomeNote();
   renderHomeDemo();
   loadHome();
+}
+function showHomeNote() {
+  $('homeNote').hidden = !homeNote;
+  $('homeNoteText').textContent = homeNote;
+  if (homeNote && !homeNoteTimer) armHomeNote();
+}
+// Hide after NOTICE_HIDE_MS; while the pointer is over the notice or the focus is in it, wait another round.
+function armHomeNote() {
+  clearTimeout(homeNoteTimer);
+  homeNoteTimer = setTimeout(() => {
+    const box = $('homeNote');
+    if (box.matches(':hover') || box.contains(document.activeElement)) { armHomeNote(); return; }
+    dismissHomeNote(false);
+  }, NOTICE_HIDE_MS);
+}
+function dismissHomeNote(byUser) {
+  const box = $('homeNote');
+  const hadFocus = box.contains(document.activeElement);
+  clearTimeout(homeNoteTimer);
+  homeNoteTimer = 0;
+  homeNote = '';
+  box.hidden = true;
+  $('homeNoteText').textContent = '';
+  if (byUser || hadFocus) $('main').focus({ preventScroll: true }); // the button is gone: keep the keyboard on the page, not on <body>
 }
 async function loadHome() {
   const real = !STATE.demo;
@@ -3618,28 +3642,36 @@ function renderDemoBanner() {
   const open = STATE.navInc.filter((i) => !i.resolved).length;
   $('demoHint').textContent = demoHint(open, STATE.navProp.length);
 }
-// Copy with the clipboard when the browser allows it; else select the text so Ctrl+C works.
-async function copyText(text, node, msg) {
+// Copy with the clipboard when the browser allows it; else select the text so Ctrl+C works. The button itself
+// says Copied or Copy failed for COPY_RESET_MS; `live` (a visually hidden status region) says the same out loud.
+const copyTimers = new WeakMap();
+async function copyText(text, node, button, live) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
   if (!ok) { const sel = window.getSelection(); if (sel) sel.selectAllChildren(node); }
-  msg.textContent = ok ? HOME_COPY.copied : HOME_COPY.copyManual;
+  const f = copyFeedback(ok);
+  button.textContent = f.label;
+  live.textContent = f.say;
+  clearTimeout(copyTimers.get(button));
+  copyTimers.set(button, setTimeout(() => { button.textContent = 'Copy'; live.textContent = ''; }, COPY_RESET_MS));
 }
 const HOME_GO = { overview: '#/overview', discovery: '#/discovery', services: '#/services' };
 function wireHome() {
   document.querySelectorAll('[data-demo-btn]').forEach((b) => { b.onclick = startDemo; });
   $('homeDemoStop').onclick = stopRunningDemo;
   $('demoExit').onclick = exitDemo;
+  $('homeNoteClose').onclick = () => dismissHomeNote(true);
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { if (Object.prototype.hasOwnProperty.call(HOME_GO, b.dataset.go)) here.hash = HOME_GO[b.dataset.go]; }; });
   document.querySelectorAll('[data-scroll]').forEach((b) => { b.onclick = () => { const h = $(b.dataset.scroll); if (h) h.focus(); }; });
   const msg = $('homeCopyMsg');
   for (const c of HOME_INSTALL) {
     const node = document.querySelector(`[data-cmd="${c.id}"]`);
     node.textContent = c.cmd;
-    document.querySelector(`[data-copy="${c.id}"]`).onclick = () => copyText(c.cmd, node, msg);
+    const btn = document.querySelector(`[data-copy="${c.id}"]`);
+    btn.onclick = () => copyText(c.cmd, node, btn, msg);
   }
   $('homeMcp').textContent = HOME_MCP;
-  $('copyMcp').onclick = () => copyText(HOME_MCP, $('homeMcp'), msg);
+  $('copyMcp').onclick = () => copyText(HOME_MCP, $('homeMcp'), $('copyMcp'), msg);
 }
 ENTER.home = () => renderHome();
 
