@@ -36,7 +36,7 @@
   --radius: 8px;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; max-width: 100%; }
 
 html {
   scroll-behavior: smooth;
@@ -100,7 +100,7 @@ body {
   flex-shrink: 0;
 }
 .nav-logo .chimeric { color: var(--ghost); text-shadow: 0 0 10px rgba(124,255,178,.5); }
-.nav-logo .skull { color: var(--ember); }
+.nav-logo .skull-svg { color: var(--ember); display:inline-block; }
 
 .nav-links {
   display: flex;
@@ -164,7 +164,7 @@ section { overflow: hidden; max-width: 100vw; }
   margin: 0 auto;
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   gap: 64px;
   align-items: start;
 }
@@ -188,7 +188,7 @@ section { overflow: hidden; max-width: 100vw; }
   word-break: break-word;
 }
 .hero-wordmark .chimeric { color: var(--ghost); text-shadow: 0 0 24px rgba(124,255,178,.45); }
-.hero-wordmark .skull { color: var(--ember); }
+.hero-wordmark .skull-svg { color: var(--ember); display:inline-block; }
 
 .hero-headline {
   font-size: clamp(1.0rem, 3.5vw, 2rem);
@@ -201,6 +201,7 @@ section { overflow: hidden; max-width: 100vw; }
   hyphens: auto;
 }
 
+.hero-text, .hero-sub, .hero-actions, .btn-primary, .btn-ghost { word-break: break-word; overflow-wrap: anywhere; max-width: 100%; }
 .hero-sub {
   font-size: 1.0625rem;
   color: var(--dim);
@@ -562,7 +563,7 @@ section { overflow: hidden; max-width: 100vw; }
   text-decoration: none;
 }
 .footer-logo .chimeric { color: var(--ghost); }
-.footer-logo .skull { color: var(--ember); }
+.footer-logo .skull-svg { color: var(--ember); display:inline-block; }
 
 .footer-meta {
   font-family: var(--mono);
@@ -611,7 +612,8 @@ section { overflow: hidden; max-width: 100vw; }
   .btn-primary, .btn-ghost { text-align: center; width: 100%; box-sizing: border-box; }
   .site-footer { flex-direction: column; align-items: flex-start; }
   /* Override the ch-based max-width with a pixel constraint that fits the viewport */
-  .hero-sub { max-width: 100%; font-size: .9rem; }
+  .hero-text, .hero-sub, .hero-actions, .btn-primary, .btn-ghost { word-break: break-word; overflow-wrap: anywhere; max-width: 100%; }
+.hero-sub { max-width: 100%; font-size: .9rem; }
   .hero-headline { font-size: 1.1rem; }
 }
 
@@ -629,7 +631,8 @@ section { overflow: hidden; max-width: 100vw; }
     word-break: break-word;
   }
   /* Sub: smaller font AND explicit max-width:100% to override the ch unit */
-  .hero-sub {
+  .hero-text, .hero-sub, .hero-actions, .btn-primary, .btn-ghost { word-break: break-word; overflow-wrap: anywhere; max-width: 100%; }
+.hero-sub {
     font-size: .8rem;
     max-width: 100%;
     overflow-wrap: break-word;
@@ -661,7 +664,7 @@ section { overflow: hidden; max-width: 100vw; }
 <!-- ── NAV ── -->
 <nav class="site-nav" aria-label="Site navigation">
   <a class="nav-logo" href="#hero" aria-label="ChimericMesh home">
-    <span class="chimeric">CHIMERIC</span>MESH <span class="skull">&#9760;</span>
+    <span class="chimeric">CHIMERIC</span>MESH <svg class="skull-svg" aria-hidden="true" viewBox="0 0 100 100" width="0.85em" height="0.85em" style="vertical-align:-0.05em;fill:currentColor"><path d="M50 5C30 5 15 20 15 40c0 12 6 22 15 28v12c0 2 2 4 4 4h32c2 0 4-2 4-4V68c9-6 15-16 15-28C85 20 70 5 50 5zM38 55a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm24 0a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM38 72h8v8h-8zm16 0h8v8h-8z"/></svg>
   </a>
   <div class="nav-links">
     <a href="#how">How it works</a>
@@ -678,7 +681,7 @@ section { overflow: hidden; max-width: 100vw; }
     <div class="hero-inner">
       <div class="hero-text">
         <p class="hero-wordmark" role="heading" aria-level="1" id="hero-title">
-          <span class="chimeric">CHIMERIC</span>MESH <span class="skull">&#9760;</span>
+          <span class="chimeric">CHIMERIC</span>MESH <svg class="skull-svg" aria-hidden="true" viewBox="0 0 100 100" width="0.85em" height="0.85em" style="vertical-align:-0.05em;fill:currentColor"><path d="M50 5C30 5 15 20 15 40c0 12 6 22 15 28v12c0 2 2 4 4 4h32c2 0 4-2 4-4V68c9-6 15-16 15-28C85 20 70 5 50 5zM38 55a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm24 0a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM38 72h8v8h-8zm16 0h8v8h-8z"/></svg>
         </p>
         <p class="hero-headline">Legacy protocols meet AI agents</p>
         <p class="hero-sub">
@@ -886,7 +889,7 @@ section { overflow: hidden; max-width: 100vw; }
 <!-- ── FOOTER ── -->
 <footer class="site-footer">
   <a class="footer-logo" href="#hero">
-    <span class="chimeric">CHIMERIC</span>MESH <span class="skull">&#9760;</span>
+    <span class="chimeric">CHIMERIC</span>MESH <svg class="skull-svg" aria-hidden="true" viewBox="0 0 100 100" width="0.85em" height="0.85em" style="vertical-align:-0.05em;fill:currentColor"><path d="M50 5C30 5 15 20 15 40c0 12 6 22 15 28v12c0 2 2 4 4 4h32c2 0 4-2 4-4V68c9-6 15-16 15-28C85 20 70 5 50 5zM38 55a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm24 0a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM38 72h8v8h-8zm16 0h8v8h-8z"/></svg>
   </a>
   <p class="footer-meta">ChimericMesh 0.2.2 &middot; MIT &middot; Kiroween 2026 &middot; Built with Kiro</p>
   <nav class="footer-links" aria-label="Footer links">
